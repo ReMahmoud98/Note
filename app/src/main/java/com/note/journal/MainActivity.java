@@ -43,6 +43,7 @@ import java.io.File;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Calendar;
+import java.util.ArrayList;
 import java.security.SecureRandom;
 import java.security.KeyStore;
 import javax.crypto.Cipher;
@@ -72,6 +73,7 @@ public class MainActivity extends FragmentActivity {
     private String pendingExportMime;
     private String pendingReminderNoteId;
     private String pendingSharedText;
+    private final ArrayList<String> pendingSharedImages = new ArrayList<>();
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -134,11 +136,70 @@ public class MainActivity extends FragmentActivity {
     }
 
     private void captureIncomingIntent(Intent intent) {
-        pendingReminderNoteId = intent == null ? null : intent.getStringExtra("note_id");
-        if (intent != null && Intent.ACTION_SEND.equals(intent.getAction()) &&
-            intent.getType() != null && intent.getType().startsWith("text/")) {
+        if (intent == null) return;
+        pendingReminderNoteId = intent.getStringExtra("note_id");
+        String action = intent.getAction();
+        String mime = intent.getType();
+        if (Intent.ACTION_SEND.equals(action)) {
             CharSequence shared = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
             if (shared != null) pendingSharedText = shared.toString();
+            if (mime != null && mime.startsWith("image/")) {
+                Uri stream = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+                if (stream != null) processSharedImages(java.util.Collections.singletonList(stream));
+            }
+        } else if (Intent.ACTION_SEND_MULTIPLE.equals(action) && mime != null && mime.startsWith("image/")) {
+            ArrayList<Uri> streams = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+            if (streams != null && !streams.isEmpty()) processSharedImages(streams);
+        }
+    }
+
+    private void processSharedImages(java.util.List<Uri> uris) {
+        new Thread(() -> {
+            ArrayList<String> encodedImages = new ArrayList<>();
+            int count = Math.min(uris.size(), 8);
+            for (int i = 0; i < count; i++) {
+                String encoded = readImageData(uris.get(i));
+                if (encoded != null) encodedImages.add(encoded);
+            }
+            runOnUiThread(() -> {
+                pendingSharedImages.addAll(encodedImages);
+                deliverPendingReminderNote();
+            });
+        }, "NoteImageImport").start();
+    }
+
+    private String readImageData(Uri uri) {
+        if (uri == null) return null;
+        Bitmap bitmap = null;
+        try {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            try (InputStream in = getContentResolver().openInputStream(uri)) {
+                if (in == null) return null;
+                BitmapFactory.decodeStream(in, null, bounds);
+            }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
+            int sample = 1;
+            while (bounds.outWidth / sample > 1600 || bounds.outHeight / sample > 1600) sample *= 2;
+            BitmapFactory.Options options = new BitmapFactory.Options();
+            options.inSampleSize = sample;
+            try (InputStream in = getContentResolver().openInputStream(uri)) {
+                if (in == null) return null;
+                bitmap = BitmapFactory.decodeStream(in, null, options);
+            }
+            if (bitmap == null) return null;
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 82, out);
+            if (out.size() > 5 * 1024 * 1024) {
+                out.reset();
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 68, out);
+            }
+            if (out.size() > 5 * 1024 * 1024) return null;
+            return "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
         }
     }
 
@@ -157,6 +218,13 @@ public class MainActivity extends FragmentActivity {
             runJs("if(window.receiveSharedText){window.receiveSharedText(" +
                 org.json.JSONObject.quote(shared) + ")}else{window.pendingSharedText=" +
                 org.json.JSONObject.quote(shared) + "}");
+        }
+        if (!pendingSharedImages.isEmpty()) {
+            org.json.JSONArray array = new org.json.JSONArray();
+            for (String image : pendingSharedImages) array.put(image);
+            pendingSharedImages.clear();
+            runJs("if(window.receiveSharedImages){window.receiveSharedImages(" +
+                array.toString() + ")}else{window.pendingSharedImages=" + array.toString() + "}");
         }
     }
 
@@ -614,29 +682,10 @@ public class MainActivity extends FragmentActivity {
         }
         if (requestCode == REQ_IMAGE) pickerInProgress = false;
         if (requestCode != REQ_IMAGE || resultCode != RESULT_OK || result == null || result.getData() == null) return;
-        try {
-            Uri uri = result.getData();
-            BitmapFactory.Options bounds = new BitmapFactory.Options();
-            bounds.inJustDecodeBounds = true;
-            try (InputStream in = getContentResolver().openInputStream(uri)) {
-                BitmapFactory.decodeStream(in, null, bounds);
-            }
-            int sample = 1;
-            while (bounds.outWidth / sample > 1600 || bounds.outHeight / sample > 1600) sample *= 2;
-            BitmapFactory.Options opts = new BitmapFactory.Options();
-            opts.inSampleSize = sample;
-            Bitmap bitmap;
-            try (InputStream in = getContentResolver().openInputStream(uri)) {
-                bitmap = BitmapFactory.decodeStream(in, null, opts);
-            }
-            if (bitmap == null) throw new IllegalStateException("Image decode failed");
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            bitmap.compress(Bitmap.CompressFormat.JPEG, 82, out);
-            bitmap.recycle();
-            if (out.size() > 5 * 1024 * 1024) throw new IllegalStateException("Image too large");
-            String encoded = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
-            runJs("window.onImagePicked && window.onImagePicked('data:image/jpeg;base64," + encoded + "')");
-        } catch (Exception e) {
+        String encoded = readImageData(result.getData());
+        if (encoded != null) {
+            runJs("window.onImagePicked && window.onImagePicked(" + org.json.JSONObject.quote(encoded) + ")");
+        } else {
             runJs("window.onImageError && window.onImageError()");
         }
     }
