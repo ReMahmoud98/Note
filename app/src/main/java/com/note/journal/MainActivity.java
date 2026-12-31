@@ -16,6 +16,8 @@ import android.media.MediaRecorder;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
 import android.speech.RecognizerIntent;
@@ -42,6 +44,11 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Calendar;
 import java.security.SecureRandom;
+import java.security.KeyStore;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
 
@@ -53,6 +60,7 @@ public class MainActivity extends FragmentActivity {
     private static final int REQ_EXPORT = 4105;
     private static final int REQ_DICTATION = 4106;
     private static final String CHANNEL_ID = "note_reminders";
+    private static final String DATA_KEY_ALIAS = "note_local_data_aes_gcm";
     private WebView web;
     private WebViewAssetLoader assetLoader;
     private MediaRecorder recorder;
@@ -145,6 +153,37 @@ public class MainActivity extends FragmentActivity {
     }
 
     public class NoteBridge {
+        @JavascriptInterface public String encryptData(String plainText) {
+            if (plainText == null) return null;
+            try {
+                Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+                cipher.init(Cipher.ENCRYPT_MODE, getOrCreateDataKey());
+                byte[] iv = cipher.getIV();
+                byte[] encrypted = cipher.doFinal(plainText.getBytes(StandardCharsets.UTF_8));
+                byte[] payload = new byte[1 + iv.length + encrypted.length];
+                payload[0] = 1;
+                System.arraycopy(iv, 0, payload, 1, iv.length);
+                System.arraycopy(encrypted, 0, payload, 1 + iv.length, encrypted.length);
+                return Base64.encodeToString(payload, Base64.NO_WRAP);
+            } catch (Exception e) { return null; }
+        }
+
+        @JavascriptInterface public String decryptData(String encodedPayload) {
+            if (encodedPayload == null) return null;
+            try {
+                byte[] payload = Base64.decode(encodedPayload, Base64.NO_WRAP);
+                if (payload.length < 1 + 12 + 16 || payload[0] != 1) return null;
+                byte[] iv = new byte[12];
+                System.arraycopy(payload, 1, iv, 0, iv.length);
+                byte[] encrypted = new byte[payload.length - 1 - iv.length];
+                System.arraycopy(payload, 1 + iv.length, encrypted, 0, encrypted.length);
+                Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+                cipher.init(Cipher.DECRYPT_MODE, getOrCreateDataKey(), new GCMParameterSpec(128, iv));
+                byte[] plain = cipher.doFinal(encrypted);
+                return new String(plain, StandardCharsets.UTF_8);
+            } catch (Exception e) { return null; }
+        }
+
         @JavascriptInterface public void setSystemBarTheme(boolean dark) {
             runOnUiThread(() -> {
                 int color = Color.parseColor(dark ? "#17201f" : "#f5f4ef");
@@ -396,6 +435,25 @@ public class MainActivity extends FragmentActivity {
         @JavascriptInterface public void stopRecording() {
             runOnUiThread(() -> finishRecorder());
         }
+    }
+
+    private SecretKey getOrCreateDataKey() throws Exception {
+        KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
+        keyStore.load(null);
+        if (!keyStore.containsAlias(DATA_KEY_ALIAS)) {
+            KeyGenerator generator = KeyGenerator.getInstance(
+                KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+            KeyGenParameterSpec spec = new KeyGenParameterSpec.Builder(
+                DATA_KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .setKeySize(256)
+                .build();
+            generator.init(spec);
+            generator.generateKey();
+        }
+        return (SecretKey) keyStore.getKey(DATA_KEY_ALIAS, null);
     }
 
     private String validRepeat(String repeat) {
