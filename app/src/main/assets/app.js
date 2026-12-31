@@ -292,7 +292,11 @@ function home(){
  '<div class="chips">'+filters.map(f=>'<button class="'+(filter===f?'active':'')+'" onclick="filter=\''+f+'\';render()">'+t(f)+'</button>').join('')+tags.map((tag,i)=>'<button class="'+(filter==='tag:'+tag?'active':'')+'" onclick="filterTag('+i+')">'+esc(tag)+'</button>').join('')+(filter.startsWith('day:')?'<button class="active" onclick="filter=\'all\';render()">'+filter.slice(4)+' ×</button>':'')+'</div>'+
  '<div class="sort-row"><small>'+t('sort')+'</small><select id="sort"><option value="new">'+t('newest')+'</option><option value="old">'+t('oldest')+'</option><option value="az">'+t('az')+'</option></select></div><div id="results"></div>'+
  '<button class="primary fab" onclick="newNote()">＋ '+t('new')+'</button>';
- document.getElementById('search').oninput=e=>{search=e.target.value;results()};
+ let homeSearchTimer=null;
+ document.getElementById('search').oninput=e=>{
+  search=e.target.value;clearTimeout(homeSearchTimer);
+  homeSearchTimer=setTimeout(()=>{if(view==='home'&&document.getElementById('results'))results()},120);
+ };
  let sort=document.getElementById('sort');sort.value=data.sort;sort.onchange=e=>{data.sort=e.target.value;persist();results()};
  results()
 }
