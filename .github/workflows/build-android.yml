@@ -54,7 +54,7 @@ jobs:
         run: gradle --no-daemon :app:lintDebug
 
       - name: Prepare persistent release signing key
-        if: ${{ secrets.NOTE_KEYSTORE_BASE64 != '' }}
+        if: ${{ secrets.NOTE_KEYSTORE_BASE64 != '' && secrets.NOTE_KEYSTORE_PASSWORD != '' && secrets.NOTE_KEY_ALIAS != '' && secrets.NOTE_KEY_PASSWORD != '' }}
         env:
           NOTE_KEYSTORE_BASE64: ${{ secrets.NOTE_KEYSTORE_BASE64 }}
         run: |
