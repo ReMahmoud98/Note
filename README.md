@@ -26,6 +26,7 @@ An offline-first Android productivity notebook with Arabic and English interface
 - A touch drawing pad that saves sketches as note attachments.
 - Android print flow for printing or saving a note as PDF.
 - Receive shared text and one or multiple shared images from Android Sharesheet as new notes or attachments.
+- Export task lists as CSV for spreadsheet apps.
 - Share notes, export individual plain-text files, and export the full notebook as a single text file.
 - Print one note or the complete notebook to PDF using Android's print service.
 - Export portable backups encrypted with PBKDF2-SHA256 and AES-256-GCM; restore them on another device using the backup password. Older plain JSON backups remain importable.
