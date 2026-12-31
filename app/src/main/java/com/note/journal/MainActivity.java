@@ -312,7 +312,7 @@ public class MainActivity extends FragmentActivity {
 
         @JavascriptInterface public void setSystemBarTheme(boolean dark) {
             runOnUiThread(() -> {
-                int color = Color.parseColor(dark ? "#17201f" : "#f5f4ef");
+                int color = Color.parseColor(dark ? "#131f1c" : "#f3f6f4");
                 getWindow().setStatusBarColor(color);
                 getWindow().setNavigationBarColor(color);
                 WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(getWindow(), web);
