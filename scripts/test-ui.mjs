@@ -184,20 +184,22 @@ assert.match(monochromeIcon, /<vector/);
 const westernDigitsSource = between("function westernDigits(value){", "\nfunction parseSubscriberOcrText");
 const parseOcrSource = between("function parseSubscriberOcrText(raw){", "\nfunction closeSubscriberOcrReview");
 const ocrContext = vm.createContext({ String, Number, RegExp, Math });
-vm.runInContext(westernDigitsSource + "\n" + parseOcrSource + "\nglobalThis.ocr = { westernDigits, parseSubscriberOcrText };", ocrContext, { timeout: 5000 });
+vm.runInContext(westernDigitsSource + "\n" + parseOcrSource + "\nglobalThis.ocr = { westernDigits, normalizeSubscriberPhone, parseSubscriberOcrText };", ocrContext, { timeout: 5000 });
 assert.equal(ocrContext.ocr.westernDigits("٠١٢۳۴۵٦٧٨٩"), "0123456789", "Arabic and Persian digits should normalize");
+assert.equal(ocrContext.ocr.normalizeSubscriberPhone("597848186"), "0597848186", "nine-digit ledger mobiles should regain their leading zero");
+assert.equal(ocrContext.ocr.normalizeSubscriberPhone("+970 59 784 8186"), "0597848186", "country-prefixed mobiles should normalize to the local form");
 const dialSource = between("function dialSubscriber(id){", "\nfunction captureSubscriberScan");
 const dialCalls = [];
 const dialBridge = { dialNumber: value => dialCalls.push(value) };
 const dialContext = vm.createContext({
-  data: { subscribers: [{ id: "sub_dial", phone: "٠٥٩ ١٢٣ ٤٥٦٧" }] },
+  data: { subscribers: [{ id: "sub_dial", phone: "٥٩٧ ٨٤٨ ١٨٦" }] },
   String,
   NoteDevice: dialBridge,
   window: { NoteDevice: dialBridge }
 });
 vm.runInContext(dialSource + "\n" + westernDigitsSource + "\nglobalThis.runDial = dialSubscriber;", dialContext, { timeout: 5000 });
 dialContext.runDial("sub_dial");
-assert.equal(dialCalls[0], "0591234567", "dialer should receive normalized Palestinian mobile digits");
+assert.equal(dialCalls[0], "0597848186", "dialer should restore the leading zero from nine-digit ledger mobiles");
 const ocrRows = ocrContext.ocr.parseSubscriberOcrText("أحمد علي ٠٥٩١٢٣٤٥٦٧ ١٢٠ ٣٠");
 assert.equal(ocrRows.length, 1);
 assert.equal(ocrRows[0].fullName, "أحمد علي");
