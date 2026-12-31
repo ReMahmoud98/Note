@@ -506,6 +506,9 @@ public class MainActivity extends FragmentActivity {
                 intent.putExtra("id", id);
                 intent.putExtra("repeat", validRepeat(repeat));
                 intent.putExtra("atMillis", atMillis);
+                Calendar reminderCalendar = Calendar.getInstance();
+                reminderCalendar.setTimeInMillis(atMillis);
+                intent.putExtra("repeatDay", reminderCalendar.get(Calendar.DAY_OF_MONTH));
                 int requestCode = id.hashCode();
                 PendingIntent pending = PendingIntent.getBroadcast(
                     MainActivity.this, requestCode, intent,
@@ -516,7 +519,7 @@ public class MainActivity extends FragmentActivity {
                 String savedTitle = Base64.encodeToString((title == null ? "Note" : title).getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP | Base64.URL_SAFE);
                 String savedMessage = Base64.encodeToString((message == null ? "" : message).getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP | Base64.URL_SAFE);
                 getSharedPreferences("note_reminders", MODE_PRIVATE).edit()
-                    .putString(id, atMillis + "|" + savedTitle + "|" + savedMessage + "|" + validRepeat(repeat)).apply();
+                    .putString(id, atMillis + "|" + savedTitle + "|" + savedMessage + "|" + validRepeat(repeat) + "|" + reminderCalendar.get(Calendar.DAY_OF_MONTH)).apply();
                 return true;
             } catch (Exception e) { return false; }
         }
