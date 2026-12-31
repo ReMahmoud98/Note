@@ -26,6 +26,7 @@ An offline-first Android productivity notebook with Arabic and English interface
 - Print one note or the complete notebook to PDF using Android's print service.
 - Save and import JSON backup files through Android's document picker.
 - Optional app PIN with salted PBKDF2-HMAC-SHA256 verification, confirmation, current-PIN checks when changing/removing, attempt delays, and automatic lock on backgrounding.
+- Individual note locks using the app PIN; locked note text is hidden from previews and bulk text/PDF exports.
 - Optional biometric or Android device-credential unlock when supported.
 - Changing or removing an existing PIN requires the current PIN; new PIN entry is confirmed.
 - Native status and navigation bars follow the selected theme.
@@ -47,7 +48,7 @@ Open the repository in Android Studio and sync the Gradle project. The APK has i
 
 ## Data and privacy
 - Notes and attachments are stored locally in the app's private WebView storage.
-- The PIN protects access to the app UI; it does not encrypt the local notes database.
+- App and individual-note PIN locks are UI access controls; they do not encrypt the local notes database or JSON backup. Keep exported backups private.
 - Use Settings → Export backup to save important data.
 - Reminder delivery depends on Android notification permission and the operating system's background scheduling.
 - This version has no cloud synchronization.
