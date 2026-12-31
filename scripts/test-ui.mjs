@@ -147,13 +147,18 @@ assert.equal(api.csvCell("=1+1"), '"\'=1+1"', "CSV formulas should be neutralize
 const payload = {
   notes: [{ id: "safe_note", body: "Sensitive test content" }],
   notebooks: [{ id: "safe_book" }],
-  subscribers: [{ id: "safe_subscriber", accumulated: 99 }]
+  subscribers: [{ id: "safe_subscriber", accumulated: 99, required: "Replace meter", notes: "Call before visiting" }]
 };
 const encrypted = await api.encryptBackupObject(payload, "correct horse battery staple");
 assert.equal(encrypted.format, "note-encrypted-backup");
 assert.equal(encrypted.cipher, "AES-256-GCM");
 const decrypted = await api.decryptBackupObject(encrypted, "correct horse battery staple");
 assert.deepEqual(JSON.parse(JSON.stringify(decrypted)), payload);
+assert.equal(decrypted.subscribers[0].required, "Replace meter", "required-work fields should survive encrypted backups");
+assert.equal(decrypted.subscribers[0].notes, "Call before visiting", "subscriber notes should survive encrypted backups");
+assert.match(script, /subscriberDraft\.required=document\.getElementById/);
+assert.match(script, /subscriberDraft\.notes=document\.getElementById/);
+assert.match(script, /\x27Required\x27,\x27Notes\x27/);
 await assert.rejects(
   () => api.decryptBackupObject(encrypted, "incorrect password"),
 );
