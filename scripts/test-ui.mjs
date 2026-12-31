@@ -162,6 +162,7 @@ assert.match(script, /function dialSubscriber\(/);
 assert.match(script, /function parseSubscriberOcrText\(/);
 assert.match(script, /window\.onSubscriberOcrResult/);
 assert.match(script, /function addSubscriberOcrCandidates\(/);
+assert.match(script, /data\\.subscribers\\.unshift\\(\\{id:makeId\\(\\),\\.\\.\\.c,notes:'',created:now,updated:now\\}\\)/);
 assert.match(script, /id="ocrRequired\x27\+i/);
 assert.match(script, /c\.accumulated=validMoney\(c\.accumulated,true\)/);
 assert.match(script, /if\(source\.indexOf\(\x27ocrx_word\x27\)!==-1\)return \[\]/);
