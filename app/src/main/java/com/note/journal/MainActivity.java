@@ -281,11 +281,20 @@ public class MainActivity extends FragmentActivity {
             });
         }
 
+        @JavascriptInterface public boolean notificationsEnabled() {
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            boolean enabled = manager != null && manager.areNotificationsEnabled();
+            return enabled && (Build.VERSION.SDK_INT < 33 ||
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED);
+        }
+
         @JavascriptInterface public void requestNotifications() {
             if (Build.VERSION.SDK_INT >= 33 &&
                 checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 runOnUiThread(() -> { pickerInProgress = true; requestPermissions(
                     new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATIONS); });
+            } else {
+                runJs("window.onNotificationPermissionResult && window.onNotificationPermissionResult(notificationsEnabled())");
             }
         }
 
@@ -413,7 +422,12 @@ public class MainActivity extends FragmentActivity {
 
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == REQ_NOTIFICATIONS) { pickerInProgress = false; return; }
+        if (requestCode == REQ_NOTIFICATIONS) {
+            pickerInProgress = false;
+            boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            runJs("window.onNotificationPermissionResult && window.onNotificationPermissionResult(" + (granted ? "true" : "false") + ")");
+            return;
+        }
         if (requestCode == REQ_AUDIO) {
             pickerInProgress = false;
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) startRecorder();
