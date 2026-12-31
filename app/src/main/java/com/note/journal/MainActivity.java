@@ -24,6 +24,7 @@ import android.speech.RecognizerIntent;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
+import android.view.WindowManager;
 import android.webkit.ValueCallback;
 import androidx.fragment.app.FragmentActivity;
 import androidx.biometric.BiometricManager;
@@ -80,6 +81,9 @@ public class MainActivity extends FragmentActivity {
         super.onCreate(state);
         captureIncomingIntent(getIntent());
         WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
+        if (getSharedPreferences("note_lock", MODE_PRIVATE).contains("salt")) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        }
         createNotificationChannel();
         web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);
@@ -416,6 +420,7 @@ public class MainActivity extends FragmentActivity {
 
         @JavascriptInterface public boolean clearPin() {
             getSharedPreferences("note_lock", MODE_PRIVATE).edit().clear().apply();
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
             return true;
         }
 
