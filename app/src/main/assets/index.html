@@ -111,7 +111,7 @@ function syncNativeReminders(){
 window.refreshReminders=function(){let changed=syncNativeReminders();if(changed&&(view==='home'||view==='calendar'))render()};
 function style(){document.documentElement.lang=data.lang;document.documentElement.dir=data.lang==='ar'?'rtl':'ltr';document.body.className=data.dark?'dark':'';document.documentElement.style.setProperty('--accent',data.accent||'#176c5a');document.documentElement.style.fontSize=(data.fontSize||16)+'px';if(window.NoteDevice&&NoteDevice.setSystemBarTheme)NoteDevice.setSystemBarTheme(!!data.dark)}
 function btn(label,action,cls=''){return '<button class="'+cls+'" onclick="'+action+'">'+esc(t(label))+'</button>'}
-function render(){style();if(storageFailure)return storageRecoveryScreen();syncNativeReminders();if(!unlocked)return lockScreen();if(view==='edit')return editor();if(view==='settings')return settings();if(view==='calendar')return calendar();home()}
+function render(){style();if(!unlocked)return lockScreen();if(storageFailure)return storageRecoveryScreen();syncNativeReminders();if(view==='edit')return editor();if(view==='settings')return settings();if(view==='calendar')return calendar();home()}
 function storageRecoveryScreen(){
  app.innerHTML='<section class="lock"><div class="lock-mark">🔒</div><h1>'+t('storageTitle')+'</h1><p>'+t('storageHelp')+'</p><label class="field">'+t('restoreBackup')+'</label><input id="recoveryFile" type="file" accept=".json,application/json"><p class="hint">'+t('storageFileBad')+'</p></section>';
  const input=document.getElementById('recoveryFile');
