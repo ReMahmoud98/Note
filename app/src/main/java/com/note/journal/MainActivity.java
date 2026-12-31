@@ -394,13 +394,13 @@ public class MainActivity extends FragmentActivity {
             recorder.reset();
             recorder.release();
             recorder = null;
-            if (recordingFile == null || !recordingFile.exists() || recordingFile.length() > 8L * 1024L * 1024L) {
+            if (recordingFile == null || !recordingFile.exists() || recordingFile.length() > 4L * 1024L * 1024L) {
                 runJs("window.onAudioError && window.onAudioError()");
                 return;
             }
             byte[] bytes = java.nio.file.Files.readAllBytes(recordingFile.toPath());
             String encoded = Base64.encodeToString(bytes, Base64.NO_WRAP);
-            runJs("window.onAudioSaved && window.onAudioSaved('data:audio/mp4;base64," + encoded + "')");
+            runJs("window.onAudioSaved && window.onAudioSaved(" + org.json.JSONObject.quote("data:audio/mp4;base64," + encoded) + ")");
         } catch (Exception e) {
             runJs("window.onAudioError && window.onAudioError()");
         } finally {
@@ -495,6 +495,7 @@ public class MainActivity extends FragmentActivity {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             bitmap.compress(Bitmap.CompressFormat.JPEG, 82, out);
             bitmap.recycle();
+            if (out.size() > 5 * 1024 * 1024) throw new IllegalStateException("Image too large");
             String encoded = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
             runJs("window.onImagePicked && window.onImagePicked('data:image/jpeg;base64," + encoded + "')");
         } catch (Exception e) {
