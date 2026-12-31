@@ -335,6 +335,16 @@ public class MainActivity extends FragmentActivity {
             } catch (Exception e) { return false; }
         }
 
+        @JavascriptInterface public long getReminderTime(String id) {
+            if (id == null) return 0L;
+            String stored = getSharedPreferences("note_reminders", MODE_PRIVATE).getString(id, null);
+            if (stored == null) return 0L;
+            try {
+                String[] parts = stored.split("\\\\|", 4);
+                return parts.length >= 3 ? Long.parseLong(parts[0]) : 0L;
+            } catch (Exception e) { return 0L; }
+        }
+
         @JavascriptInterface public void cancelReminder(String id) {
             if (id == null) return;
             Intent intent = new Intent(MainActivity.this, ReminderReceiver.class);
