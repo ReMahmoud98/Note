@@ -33,6 +33,7 @@ An offline-first Android productivity notebook with Arabic and English interface
 - Print one note or the complete notebook to PDF using Android's print service.
 - Export portable backups encrypted with PBKDF2-SHA256 and AES-256-GCM; restore them on another device using the backup password. Older plain JSON backups remain importable.
 - Optional app PIN with salted PBKDF2-HMAC-SHA256 verification, confirmation, current-PIN checks when changing/removing, attempt delays, and automatic lock on backgrounding.
+- Forgotten-PIN recovery requires a password-encrypted portable backup; a plain JSON file cannot bypass the app lock.
 - Individual note locks using the app PIN; locked note text is hidden from previews and bulk text/PDF exports.
 - Optional biometric or Android device-credential unlock when supported.
 - Changing or removing an existing PIN requires the current PIN; new PIN entry is confirmed.
