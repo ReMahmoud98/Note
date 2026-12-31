@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.0 — Responsive field register and Arabic scan import
+
+- Replaced the very wide subscriber table on phones with responsive subscriber cards so key details and actions fit the screen.
+- Made subscriber phone numbers open the Android dialer with the number filled in; the user still chooses whether to place the call.
+- Added camera capture and gallery selection for paper subscriber registers.
+- Added offline on-device Arabic OCR using Tesseract4Android and a packaged Arabic language model.
+- Added an editable import-review screen, Arabic/Persian digit normalization, amount/name/phone suggestions, and duplicate-phone checks before saving.
+- Improved small-screen scrolling, safe-area spacing, wrapping action buttons, keyboard-friendly forms, and accessible focus indicators.
+- Kept package ID `com.note.journal`; versionCode is now 4 and versionName is 1.3.0.
+
+
 ## 1.2.0 — Subscriber details, new identity and update signing
 
 - Added dedicated “Required” and “Notes” fields to every subscriber record, with Arabic and English labels, search, edit, persistence, encrypted backup inclusion, and CSV export.
