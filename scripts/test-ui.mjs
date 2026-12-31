@@ -278,6 +278,16 @@ const rowWithMissingNotesHeading = ocrContext.ocr.parseSubscriberOcrText(hocrWit
 assert.equal(rowWithMissingNotesHeading.length, 1);
 assert.equal(rowWithMissingNotesHeading[0].fullName, "أحمد علي");
 assert.ok(!rowWithMissingNotesHeading[0].raw.includes("رقم_مكتوب_بالقلم"), "unlabelled left notes column should be excluded too");
+const partialRowHocr = "<div class='ocr_page' title='image ledger.jpg; bbox 0 0 1500 1200; ppageno 0'>" + hocrHeader + [
+  hocrWord("31.54", 260, 110), hocrWord("31.50", 460, 110),
+  hocrWord("-0.17", 650, 110), hocrWord("N4", 850, 110),
+  hocrWord("أحمد", 1280, 110, 55), hocrWord("علي", 1190, 110, 35)
+].join("") + "</div>";
+const partialRow = ocrContext.ocr.parseSubscriberOcrText(partialRowHocr);
+assert.equal(partialRow.length, 1, "a row with a misread phone must stay available for correction");
+assert.equal(partialRow[0].phone, "");
+assert.equal(partialRow[0].include, false, "incomplete ledger rows should not be preselected");
+assert.equal(partialRow[0].accumulated, "-0.17");
 
 assert.equal(api.csvCell("plain"), '"plain"');
 assert.equal(api.csvCell('a "quote"'), '"a ""quote"""');
