@@ -4,6 +4,8 @@ import vm from "node:vm";
 import { webcrypto } from "node:crypto";
 
 const source = await readFile("app/src/main/assets/index.html", "utf8");
+const activitySource = await readFile("app/src/main/java/com/note/journal/MainActivity.java", "utf8");
+const manifestSource = await readFile("app/src/main/AndroidManifest.xml", "utf8");
 const scripts = [...source.matchAll(/<script>([\s\S]*?)<\/script>/g)];
 assert.equal(scripts.length, 1, "the app should contain one bundled application script");
 const script = scripts[0][1];
@@ -75,6 +77,9 @@ const restored = api.normalizeData({
 });
 
 assert.equal(restored.notes.length, 2);
+assert.equal(restored.accent, "#147762", "new installs should use the refreshed accent color");
+assert.equal(api.normalizeData({ accent: "#176c5a" }).accent, "#147762", "the former default accent should migrate");
+assert.equal(api.normalizeData({ accent: "#9a4f79" }).accent, "#9a4f79", "user-selected accent colors should be preserved");
 assert.notEqual(restored.notes[0].id, restored.notes[1].id, "duplicate note IDs must be repaired");
 assert.equal(restored.notes[0].body, "Saved content");
 assert.equal(restored.notebooks[0].pages[0].body, "Notebook content");
@@ -93,6 +98,15 @@ assert.equal(invalid.subscribers[0].amount, 0);
 assert.equal(invalid.subscribers[0].accumulated, 0);
 assert.equal(invalid.subscribers[0].status, "active");
 assert.equal(invalid.notebooks.length, 0);
+
+assert.match(source, /Content-Security-Policy.*connect-src/);
+assert.match(script, /function openDrawer/);
+assert.match(script, /data-view=/);
+assert.match(activitySource, /setSafeBrowsingEnabled/);
+assert.match(activitySource, /setAllowFileAccess/);
+assert.match(activitySource, /setBlockNetworkLoads/);
+assert.match(manifestSource, /android:usesCleartextTraffic/);
+assert.match(manifestSource, /android:allowBackup/);
 
 assert.equal(api.csvCell("plain"), '"plain"');
 assert.equal(api.csvCell('a "quote"'), '"a ""quote"""');
