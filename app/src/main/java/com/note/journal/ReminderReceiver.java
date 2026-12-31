@@ -11,10 +11,12 @@ import android.content.SharedPreferences;
 import android.os.Build;
 import android.util.Base64;
 import java.nio.charset.StandardCharsets;
+import java.util.Calendar;
 import java.util.Map;
 
 public class ReminderReceiver extends BroadcastReceiver {
     private static final String CHANNEL_ID = "note_reminders";
+    private static final String PREFS = "note_reminders";
 
     @Override public void onReceive(Context context, Intent intent) {
         if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) {
@@ -25,6 +27,8 @@ public class ReminderReceiver extends BroadcastReceiver {
         String title = intent.getStringExtra("title");
         String message = intent.getStringExtra("message");
         String id = intent.getStringExtra("id");
+        String repeat = validRepeat(intent.getStringExtra("repeat"));
+
         Intent open = new Intent(context, MainActivity.class);
         open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent content = PendingIntent.getActivity(
@@ -50,14 +54,70 @@ public class ReminderReceiver extends BroadcastReceiver {
                 manager.notify(id == null ? (int) System.currentTimeMillis() : id.hashCode(), notification);
             }
         } catch (SecurityException ignored) {}
-        if (id != null) {
-            context.getSharedPreferences("note_reminders", Context.MODE_PRIVATE)
+
+        if (id == null) return;
+        if (!"none".equals(repeat)) {
+            scheduleNext(context, id, title, message, repeat, System.currentTimeMillis());
+        } else {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit().remove(id).apply();
         }
     }
 
+    private String validRepeat(String repeat) {
+        return "daily".equals(repeat) || "weekly".equals(repeat) || "monthly".equals(repeat)
+            ? repeat : "none";
+    }
+
+    private long nextOccurrence(long baseMillis, String repeat, long now) {
+        Calendar calendar = Calendar.getInstance();
+        calendar.setTimeInMillis(baseMillis);
+        int guard = 0;
+        while (calendar.getTimeInMillis() <= now && guard++ < 12000) {
+            if ("daily".equals(repeat)) calendar.add(Calendar.DAY_OF_YEAR, 1);
+            else if ("weekly".equals(repeat)) calendar.add(Calendar.WEEK_OF_YEAR, 1);
+            else if ("monthly".equals(repeat)) calendar.add(Calendar.MONTH, 1);
+            else return 0L;
+        }
+        long next = calendar.getTimeInMillis();
+        return next > now ? next : 0L;
+    }
+
+    private void scheduleNext(Context context, String id, String title, String message,
+                              String repeat, long baseMillis) {
+        String safeRepeat = validRepeat(repeat);
+        long nextAt = nextOccurrence(baseMillis, safeRepeat, System.currentTimeMillis());
+        if (nextAt <= 0L) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(id).apply();
+            return;
+        }
+        try {
+            Intent reminder = new Intent(context, ReminderReceiver.class);
+            reminder.putExtra("id", id);
+            reminder.putExtra("title", title == null ? "Note" : title);
+            reminder.putExtra("message", message == null ? "" : message);
+            reminder.putExtra("repeat", safeRepeat);
+            PendingIntent pending = PendingIntent.getBroadcast(
+                context, id.hashCode(), reminder,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+            if (alarms == null) return;
+            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextAt, pending);
+
+            String encodedTitle = Base64.encodeToString(
+                (title == null ? "Note" : title).getBytes(StandardCharsets.UTF_8),
+                Base64.NO_WRAP | Base64.URL_SAFE);
+            String encodedMessage = Base64.encodeToString(
+                (message == null ? "" : message).getBytes(StandardCharsets.UTF_8),
+                Base64.NO_WRAP | Base64.URL_SAFE);
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putString(id, nextAt + "|" + encodedTitle + "|" + encodedMessage + "|" + safeRepeat)
+                .apply();
+        } catch (Exception ignored) {}
+    }
+
     private void restoreReminders(Context context) {
-        SharedPreferences prefs = context.getSharedPreferences("note_reminders", Context.MODE_PRIVATE);
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         Map<String, ?> values = prefs.getAll();
         AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (alarms == null) return;
@@ -66,20 +126,27 @@ public class ReminderReceiver extends BroadcastReceiver {
         for (Map.Entry<String, ?> entry : values.entrySet()) {
             if (!(entry.getValue() instanceof String)) continue;
             try {
-                String[] parts = ((String) entry.getValue()).split("\\|", 3);
-                if (parts.length != 3) { cleanup.remove(entry.getKey()); continue; }
+                String[] parts = ((String) entry.getValue()).split("\\|", 4);
+                if (parts.length < 3) { cleanup.remove(entry.getKey()); continue; }
                 long at = Long.parseLong(parts[0]);
-                if (at <= now) { cleanup.remove(entry.getKey()); continue; }
+                String repeat = parts.length >= 4 ? validRepeat(parts[3]) : "none";
+                if (at <= now) {
+                    if ("none".equals(repeat)) { cleanup.remove(entry.getKey()); continue; }
+                    at = nextOccurrence(at, repeat, now);
+                    if (at <= 0L) { cleanup.remove(entry.getKey()); continue; }
+                }
                 String title = new String(Base64.decode(parts[1], Base64.NO_WRAP | Base64.URL_SAFE), StandardCharsets.UTF_8);
                 String message = new String(Base64.decode(parts[2], Base64.NO_WRAP | Base64.URL_SAFE), StandardCharsets.UTF_8);
                 Intent reminder = new Intent(context, ReminderReceiver.class);
                 reminder.putExtra("id", entry.getKey());
                 reminder.putExtra("title", title);
                 reminder.putExtra("message", message);
+                reminder.putExtra("repeat", repeat);
                 PendingIntent pending = PendingIntent.getBroadcast(
                     context, entry.getKey().hashCode(), reminder,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
                 alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending);
+                cleanup.putString(entry.getKey(), at + "|" + parts[1] + "|" + parts[2] + "|" + repeat);
             } catch (Exception e) {
                 cleanup.remove(entry.getKey());
             }
