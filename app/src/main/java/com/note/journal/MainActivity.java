@@ -644,6 +644,27 @@ public class MainActivity extends FragmentActivity {
         }
     }
 
+    private void removeBluePenInk(Bitmap bitmap) {
+        if (bitmap == null || bitmap.isRecycled()) return;
+        int width = bitmap.getWidth();
+        int[] row = new int[width];
+        for (int y = 0; y < bitmap.getHeight(); y++) {
+            bitmap.getPixels(row, 0, width, 0, y, width, 1);
+            for (int x = 0; x < width; x++) {
+                int color = row[x];
+                int red = Color.red(color);
+                int green = Color.green(color);
+                int blue = Color.blue(color);
+                // The printed ledger is grayscale; blue/purple ballpoint ink is
+                // chromatic and can be removed without erasing ordinary black print.
+                if (blue > red + 18 && blue > green + 10 && blue - red > 18) {
+                    row[x] = Color.WHITE;
+                }
+            }
+            bitmap.setPixels(row, 0, width, 0, y, width, 1);
+        }
+    }
+
     private void recognizeSubscriberImage(Uri uri) {
         if (uri == null) {
             runJs("window.onSubscriberOcrError && window.onSubscriberOcrError()");
@@ -695,8 +716,10 @@ public class MainActivity extends FragmentActivity {
                     }
                 }
 
-                // Normalize color and gently increase contrast before OCR. Keep the
-                // original orientation and avoid a hard threshold that erases faint ink.
+                // Remove blue/purple pen strokes from the OCR copy before converting it
+                // to grayscale. The stored camera photo is not modified or uploaded.
+                removeBluePenInk(bitmap);
+                // Normalize the printed page and gently increase contrast before OCR.
                 Bitmap prepared = Bitmap.createBitmap(bitmap.getWidth(), bitmap.getHeight(), Bitmap.Config.ARGB_8888);
                 Canvas canvas = new Canvas(prepared);
                 Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
