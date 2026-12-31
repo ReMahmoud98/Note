@@ -79,6 +79,8 @@ function initStore(){
       data=normalizeData(JSON.parse(plain));
      }else if(stored&&Array.isArray(stored.notes)){
       data=normalizeData(stored);
+     }else if(!stored&&storageFailure){
+      throw new Error('Cached local data could not be decrypted');
      }
      storageFailure=false;
      const write=storageDb.transaction('state','readwrite');
