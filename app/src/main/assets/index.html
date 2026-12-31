@@ -117,20 +117,7 @@ function storageRecoveryScreen(){
  const input=document.getElementById('recoveryFile');
  input.onchange=async e=>{
   const file=e.target.files&&e.target.files[0];if(!file)return;
-  try{
-   const imported=JSON.parse(await file.text());
-   if(!imported||!Array.isArray(imported.notes))throw new Error('Invalid backup');
-   if(window.NoteDevice&&NoteDevice.resetDataKey&&!NoteDevice.resetDataKey())throw new Error('Could not reset encryption key');
-   data=normalizeData(imported);
-   storageFailure=false;storageReady=true;
-   if(!persist()){storageFailure=true;render();return}
-   const reminders=data.notes.filter(n=>!n.deleted&&n.reminder>Date.now());
-   if(reminders.length&&window.NoteDevice){
-    if(NoteDevice.notificationsEnabled&&!NoteDevice.notificationsEnabled()){window.pendingImportedReminders=reminders;NoteDevice.requestNotifications()}
-    else reminders.forEach(n=>NoteDevice.scheduleReminder(n.id,n.title||t('untitled'),(n.body||(n.tasks||[]).map(x=>x.text).join(', ')).slice(0,120),n.reminder,n.repeat||'none'))
-   }
-   render();tryOpenPendingReminder();
-  }catch(err){alert(t('storageFileBad'))}
+  await restoreBackupFromFile(file,true);
  };
 }
 function lockScreen(){let bio=window.NoteDevice&&NoteDevice.hasPin&&NoteDevice.hasPin();app.innerHTML='<section class="lock"><div class="lock-mark">✦</div><h1>'+t('app')+'</h1><p>'+t('pinEnter')+'</p><input id="unlockPin" type="password" inputmode="numeric" maxlength="12" autocomplete="off"><p id="lockError" class="danger"></p><button class="primary" onclick="unlockApp()">'+(data.lang==='ar'?'فتح التطبيق':'Unlock')+'</button>'+(bio?'<p><button onclick="startBiometric()">'+t('biometric')+'</button></p>':'')+'</section>';document.getElementById('unlockPin').focus();document.getElementById('unlockPin').onkeydown=e=>{if(e.key==='Enter')unlockApp()}}
@@ -271,7 +258,7 @@ window.onNotificationPermissionResult=function(granted){let imported=window.pend
 function localDate(ts){let d=new Date(ts);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)}
 function settings(){app.innerHTML='<header>'+btn('back',"view='home';render()")+'<h2>'+t('settings')+'</h2></header><section class="section"><label class="field">'+t('language')+'</label><select id="lang"><option value="ar">العربية</option><option value="en">English</option></select><div class="task-row"><input id="dark" type="checkbox" '+(data.dark?'checked':'')+'><label for="dark">'+t('dark')+'</label></div><label class="field">'+t('fontSize')+'</label><select id="fontSize">'+[14,15,16,17,18,19,20].map(x=>'<option '+(data.fontSize===x?'selected':'')+'>'+x+'</option>').join('')+'</select><label class="field">'+t('accentLabel')+'</label><select id="accent"><option value="#176c5a">'+(data.lang==='ar'?'أخضر':'Forest')+'</option><option value="#3564a8">'+(data.lang==='ar'?'أزرق':'Ocean')+'</option><option value="#9a4f79">'+(data.lang==='ar'?'وردي':'Berry')+'</option><option value="#b56a28">'+(data.lang==='ar'?'برتقالي':'Amber')+'</option><option value="#6553a6">'+(data.lang==='ar'?'بنفسجي':'Violet')+'</option></select></section><section class="section"><h3>'+t('security')+'</h3><p class="hint">'+t('pinHint')+'</p>'+(window.NoteDevice&&NoteDevice.hasPin&&NoteDevice.hasPin()?'<label class="field">'+t('currentPin')+'</label><input id="currentPin" type="password" inputmode="numeric" maxlength="12" placeholder="••••">':'')+'<label class="field">'+t('pinCode')+'</label><input id="pinValue" type="password" inputmode="numeric" maxlength="12" placeholder="••••"><label class="field">'+t('confirmPin')+'</label><input id="pinConfirm" type="password" inputmode="numeric" maxlength="12" placeholder="••••"><div class="toolbar">'+btn('pinSet','setPin()','primary')+btn('pinRemove','removePin()')+btn('lockNow','lockNow()')+'</div></section><section class="section"><h3>'+t('backup')+'</h3><div class="toolbar">'+btn('backup','backup()','primary')+btn('exportAll','exportAllNotes()')+btn('printAll','printAllNotes()')+btn('import',"document.getElementById('file').click()")+'</div><input type="file" id="file" accept=".json,application/json" hidden><p class="hint">'+(data.lang==='ar'?'احتفظ بملف النسخة الاحتياطية في مكان آمن.':'Keep your backup file somewhere safe.')+'</p></section><section class="section"><h3>'+t('stats')+'</h3><p>'+data.notes.filter(n=>!n.deleted).length+' '+t('notesCount')+'</p><p>'+data.notes.filter(n=>!n.deleted&&n.type==='tasks').reduce((a,n)=>a+n.tasks.length,0)+' '+t('taskCount')+'</p></section>';
 let l=document.getElementById('lang');l.value=data.lang;l.onchange=e=>{data.lang=e.target.value;persist();render()};document.getElementById('dark').onchange=e=>{data.dark=e.target.checked;persist();render()};document.getElementById('fontSize').onchange=e=>{data.fontSize=Number(e.target.value);persist();render()};let a=document.getElementById('accent');a.value=data.accent||'#176c5a';a.onchange=e=>{data.accent=e.target.value;persist();render()};
-document.getElementById('file').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let d=JSON.parse(await f.text());if(!Array.isArray(d.notes)||!d.notes.every(n=>n&&typeof n.id==='string'))throw Error();if(confirm(t('importWarn'))){if(window.NoteDevice){data.notes.filter(n=>n.reminder).forEach(n=>NoteDevice.cancelReminder(n.id))}data=normalizeData(d);persist();if(window.NoteDevice){let pending=data.notes.filter(n=>!n.deleted&&n.reminder>Date.now());if(pending.length&&NoteDevice.notificationsEnabled&&!NoteDevice.notificationsEnabled()){window.pendingImportedReminders=pending;NoteDevice.requestNotifications()}else pending.forEach(n=>NoteDevice.scheduleReminder(n.id,n.title||t('untitled'),(n.body|| (n.tasks||[]).map(x=>x.text).join(', ')).slice(0,120),n.reminder,n.repeat||'none'))}view='home';render()}}catch(err){alert(t('invalid'))}}
+document.getElementById('file').onchange=async e=>{let f=e.target.files[0];if(!f)return;await restoreBackupFromFile(f,false)}
 }
 function verifyCurrentPin(){if(!window.NoteDevice||!NoteDevice.hasPin||!NoteDevice.hasPin())return true;let current=document.getElementById('currentPin')?.value||'';if(!NoteDevice.verifyPin(current)){alert(t('pinWrong'));return false}return true}
 function setPin(){let p=document.getElementById('pinValue').value,confirmValue=document.getElementById('pinConfirm').value;if(!verifyCurrentPin())return;if(!/^\d{4,12}$/.test(p)){alert(t('pinHint'));return}if(p!==confirmValue){alert(t('confirmPin'));return}if(!window.NoteDevice||!NoteDevice.setPin||!NoteDevice.setPin(p)){alert(t('error'));return}alert(t('pinOk'));unlocked=true;render()}
@@ -376,6 +363,6 @@ async function backup(){
  }catch(err){alert(t('error'))}
 }
 window.autoLock=()=>{if(window.NoteDevice&&NoteDevice.hasPin&&NoteDevice.hasPin()){unlocked=false;view='home';render()}};
-window.handleBack=()=>{if(!unlocked)return true;if(recording){stopAudio();return true}if(document.getElementById('noteUnlockModal')){cancelNoteUnlock();return true}if(document.getElementById('drawingModal')){closeDrawing();return true}if(document.getElementById('newMenu')){closeNewMenu();return true}if(view==='image'){view='edit';render();return true}if(view!=='home'){view='home';render();return true}return false};
+window.handleBack=()=>{if(!unlocked)return true;if(recording){stopAudio();return true}if(document.getElementById('backupPasswordModal')){cancelBackupPassword();return true}if(document.getElementById('noteUnlockModal')){cancelNoteUnlock();return true}if(document.getElementById('drawingModal')){closeDrawing();return true}if(document.getElementById('newMenu')){closeNewMenu();return true}if(view==='image'){view='edit';render();return true}if(view!=='home'){view='home';render();return true}return false};
 initStore();
 </script></body></html>
