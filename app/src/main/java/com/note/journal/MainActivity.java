@@ -127,6 +127,7 @@ public class MainActivity extends FragmentActivity {
                     startActivityForResult(params.createIntent(), REQ_FILE);
                     return true;
                 } catch (Exception e) {
+                    if (filePathCallback != null) filePathCallback.onReceiveValue(null);
                     filePathCallback = null;
                     pickerInProgress = false;
                     return false;
