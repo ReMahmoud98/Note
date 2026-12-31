@@ -15,7 +15,32 @@ en:{app:'Note',subtitle:'A calm space for your thoughts and journals',all:'All',
 const t=k=>words[data.lang][k]||k;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const colors=['',' #f5dfbd','#d7e9f5','#dcebd9','#f2dce6','#e6def6','#f5e8a9'];
-function persist(){try{localStorage.setItem('note.v1',JSON.stringify(data));return true}catch(e){alert(t('error'));return false}}
+function persist(){
+ try{
+  if(storageDb){const tx=storageDb.transaction('state','readwrite');tx.objectStore('state').put(data,'app');tx.onerror=()=>alert(t('error'));return true}
+  localStorage.setItem('note.v1',JSON.stringify(data));return true
+ }catch(e){try{localStorage.setItem('note.v1',JSON.stringify(data));return true}catch(ignore){alert(t('error'));return false}}
+}
+function initStore(){
+ if(!('indexedDB' in window)){render();return}
+ let req;try{req=indexedDB.open('NoteLocalStore',1)}catch(e){render();return}
+ req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('state'))req.result.createObjectStore('state')};
+ req.onerror=()=>render();
+ req.onsuccess=()=>{
+  storageDb=req.result;
+  try{
+   const tx=storageDb.transaction('state','readonly'),get=tx.objectStore('state').get('app');
+   get.onsuccess=()=>{
+    if(get.result&&Array.isArray(get.result.notes))data=Object.assign({},defaults,get.result);
+    data.notes=(data.notes||[]).map(n=>Object.assign({body:'',tag:'',type:'notes',tasks:[],images:[],audio:[],fav:false,pin:false,archived:false,deleted:false,priority:'normal',updated:Date.now(),reminder:0,color:''},n));
+    const write=storageDb.transaction('state','readwrite');write.objectStore('state').put(data,'app');
+    try{localStorage.removeItem('note.v1')}catch(e){}
+    render()
+   };
+   get.onerror=()=>render()
+  }catch(e){render()}
+ }
+}
 function style(){document.documentElement.lang=data.lang;document.documentElement.dir=data.lang==='ar'?'rtl':'ltr';document.body.className=data.dark?'dark':'';document.documentElement.style.setProperty('--accent',data.accent||'#176c5a');document.documentElement.style.fontSize=(data.fontSize||16)+'px'}
 function btn(label,action,cls=''){return '<button class="'+cls+'" onclick="'+action+'">'+esc(t(label))+'</button>'}
 function render(){style();if(!unlocked)return lockScreen();if(view==='edit')return editor();if(view==='settings')return settings();home()}
@@ -78,7 +103,7 @@ function notePlain(){return (draft.title||t('untitled'))+'\n\n'+(draft.body||'')
 function shareNote(){if(window.NoteDevice&&NoteDevice.share)NoteDevice.share(notePlain())}
 function exportText(){if(window.NoteDevice&&NoteDevice.share)NoteDevice.share(notePlain())}
 function printNote(){let body=draft.type==='tasks'?(draft.tasks||[]).map(x=>'<p>'+(x.done?'✓ ':'□ ')+esc(x.text)+'</p>').join(''):esc(draft.body||'').replace(/\n/g,'<br>');let imgs=(draft.images||[]).map(x=>'<img style="max-width:100%;max-height:500px" src="'+x+'">').join('');let html='<html><meta charset="utf-8"><body style="font:16px sans-serif;padding:28px;line-height:1.7"><h1>'+esc(draft.title||t('untitled'))+'</h1><p>'+esc(draft.tag)+'</p><hr>'+body+imgs+'</body></html>';if(window.NoteDevice&&NoteDevice.printNote)NoteDevice.printNote(draft.title||'Note',html);else alert(t('error'))}
-function saveReminder(){let v=document.getElementById('reminderTime').value;if(!v){if(window.NoteDevice)NoteDevice.cancelReminder(draft.id);draft.reminder=0;save();alert(t('reminderOff'));return}let ts=new Date(v).getTime();if(!Number.isFinite(ts)||ts<=Date.now()){alert(t('past'));return}draft.reminder=ts;save();if(window.NoteDevice){NoteDevice.requestNotifications();NoteDevice.scheduleReminder(draft.id,draft.title||t('untitled'),(draft.body||'').slice(0,120),ts)}alert(t('reminderSaved'))}
+function saveReminder(){let v=document.getElementById('reminderTime').value;if(!v){if(window.NoteDevice)NoteDevice.cancelReminder(draft.id);draft.reminder=0;save();alert(t('reminderOff'));return}let ts=new Date(v).getTime();if(!Number.isFinite(ts)||ts<=Date.now()){alert(t('past'));return}draft.reminder=ts;save();if(window.NoteDevice){NoteDevice.requestNotifications();if(NoteDevice.scheduleReminder(draft.id,draft.title||t('untitled'),(draft.body||'').slice(0,120),ts)===false){alert(t('error'));return}}alert(t('reminderSaved'))}
 function localDate(ts){let d=new Date(ts);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)}
 function settings(){app.innerHTML='<header>'+btn('back',"view='home';render()")+'<h2>'+t('settings')+'</h2></header><section class="section"><label class="field">'+t('language')+'</label><select id="lang"><option value="ar">العربية</option><option value="en">English</option></select><div class="task-row"><input id="dark" type="checkbox" '+(data.dark?'checked':'')+'><label for="dark">'+t('dark')+'</label></div><label class="field">'+t('fontSize')+'</label><select id="fontSize">'+[14,15,16,17,18,19,20].map(x=>'<option '+(data.fontSize===x?'selected':'')+'>'+x+'</option>').join('')+'</select></section><section class="section"><h3>'+t('security')+'</h3><p class="hint">'+t('pinHint')+'</p><label class="field">'+t('pinCode')+'</label><input id="pinValue" type="password" inputmode="numeric" maxlength="12" placeholder="••••"><div class="toolbar">'+btn('pinSet','setPin()','primary')+btn('pinRemove','removePin()')+btn('lockNow','lockNow()')+'</div></section><section class="section"><h3>'+t('backup')+'</h3><div class="toolbar">'+btn('backup','backup()','primary')+btn('import',"document.getElementById('file').click()")+'</div><input type="file" id="file" accept=".json,application/json" hidden><p class="hint">'+(data.lang==='ar'?'احتفظ بملف النسخة الاحتياطية في مكان آمن.':'Keep your backup file somewhere safe.')+'</p></section><section class="section"><h3>'+t('stats')+'</h3><p>'+data.notes.filter(n=>!n.deleted).length+' '+t('notesCount')+'</p><p>'+data.notes.filter(n=>!n.deleted&&n.type==='tasks').reduce((a,n)=>a+n.tasks.length,0)+' '+t('taskCount')+'</p></section>';
 let l=document.getElementById('lang');l.value=data.lang;l.onchange=e=>{data.lang=e.target.value;persist();render()};document.getElementById('dark').onchange=e=>{data.dark=e.target.checked;persist();render()};document.getElementById('fontSize').onchange=e=>{data.fontSize=Number(e.target.value);persist();render()};
@@ -89,5 +114,5 @@ function removePin(){if(window.NoteDevice&&NoteDevice.clearPin&&NoteDevice.clear
 function lockNow(){unlocked=false;view='home';render()}
 function backup(){if(window.NoteDevice&&NoteDevice.share)NoteDevice.share(JSON.stringify(data,null,2))}
 window.handleBack=()=>{if(!unlocked)return true;if(view==='image'){view='edit';render();return true}if(view!=='home'){view='home';render();return true}return false};
-render();
+initStore();
 </script></body></html>
