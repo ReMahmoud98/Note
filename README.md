@@ -44,7 +44,9 @@ An offline-first Android productivity notebook with Arabic and English interface
 - Native status and navigation bars follow the selected theme.
 
 ## Project structure
-- `app/src/main/assets/index.html`: bilingual UI, editor, templates, and local data layer.
+- `app/src/main/assets/index.html`: lightweight app shell and restrictive offline Content Security Policy.
+- `app/src/main/assets/app.css`: responsive themes, layouts, and shared component styles.
+- `app/src/main/assets/app.js`: bilingual UI, editor, templates, navigation, and local data layer.
 - `app/src/main/java/com/note/journal/MainActivity.java`: Android WebView host and native integrations.
 - `app/src/main/java/com/note/journal/ReminderReceiver.java`: notification delivery and reboot recovery.
 - `app/src/main/java/com/note/journal/ReminderSchedule.java`: shared recurrence rules for reminders.
