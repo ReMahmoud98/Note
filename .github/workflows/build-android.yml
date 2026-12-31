@@ -2,6 +2,9 @@ name: Build Android APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
 
 permissions:
   contents: read
@@ -9,7 +12,7 @@ permissions:
 jobs:
   build-debug-apk:
     name: Build debug APK
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-apk]'))
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
