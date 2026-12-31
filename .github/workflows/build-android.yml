@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   build-debug-apk:
-    name: Validate and build debug APK
+    name: Validate and build Android APK
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
