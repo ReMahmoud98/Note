@@ -357,7 +357,7 @@ function deleteSubscriber(id){if(!confirm(t('deleteSubscriberAsk')))return;data.
 function setSubscriberFilter(value){subscriberFilter=value;subscribers()}
 function dialSubscriber(id){
  const record=data.subscribers.find(x=>x.id===id);if(!record||!record.phone)return;
- if(window.NoteDevice&&NoteDevice.dialNumber)NoteDevice.dialNumber(record.phone);
+ if(window.NoteDevice&&NoteDevice.dialNumber)NoteDevice.dialNumber(westernDigits(record.phone));
 }
 function captureSubscriberScan(){
  if(window.NoteDevice&&NoteDevice.captureSubscriberScan)NoteDevice.captureSubscriberScan();
@@ -379,13 +379,14 @@ function parseSubscriberOcrText(raw){
   const normalized=westernDigits(line).replace(/[|¦]/g,' ');
   const phonePattern=/(?:\+?970[\s-]?)?0?5[69][\s-]?\d{3}[\s-]?\d{4}/;
   const phoneMatch=normalized.match(phonePattern);
-  const phone=phoneMatch?phoneMatch[0].replace(/[\s-]+/g,''):''; 
+  const phone=phoneMatch?phoneMatch[0].replace(/[\s-]+/g,''):'';
+  const status=/مفصول|فصل|مقطوع|disconnected/i.test(normalized)?'disconnected':'active';
   const columns=normalized.split(/\t+|\s{2,}/).map(x=>x.trim()).filter(Boolean);
   const values=[];
   let fullName='',address='';
   if(columns.length>1){
    const textColumns=columns.filter(column=>{
-    if(phonePattern.test(column))return false;
+    if(phonePattern.test(column)||/مفصول|فصل|مقطوع|disconnected/i.test(column))return false;
     if(/^\d+(?:[.,]\d{1,2})?$/.test(column)) { values.push(column);return false }
     return /[^\d\s.,-]/.test(column)
    });
@@ -400,7 +401,7 @@ function parseSubscriberOcrText(raw){
    fullName=remaining.replace(/[,:;،؛|]+/g,' ').replace(/\s+/g,' ').trim();
   }
   const money=value=>{let n=Number(String(value||'').replace(/,/g,''));return Number.isFinite(n)&&n>=0&&n<=1e12?String(Math.round(n*100)/100):'0'};
-  return {raw:line,fullName:fullName.slice(0,160),phone,address,amount:money(values[0]),accumulated:money(values[1]),status:'active',include:fullName.length>=2}
+  return {raw:line,fullName:fullName.slice(0,160),phone,address,amount:money(values[0]),accumulated:money(values[1]),status,include:fullName.length>=2}
  }).filter(x=>x.raw)
 }
 function closeSubscriberOcrReview(){
@@ -427,10 +428,10 @@ function addSubscriberOcrCandidates(){
   selected.push({fullName,phone,address,amount:Math.round(amount*100)/100,accumulated:Math.round(accumulated*100)/100,status})
  }
  if(!selected.length){closeSubscriberOcrReview();return}
- const existingPhones=new Set(data.subscribers.map(c=>String(c.phone||'').replace(/\D/g,'')).filter(Boolean));
+ const existingPhones=new Set(data.subscribers.map(c=>westernDigits(c.phone).replace(/\D/g,'')).filter(Boolean));
  let added=0,duplicates=0,now=Date.now();
  selected.forEach(c=>{
-  const normalizedPhone=c.phone.replace(/\D/g,'');
+  const normalizedPhone=westernDigits(c.phone).replace(/\D/g,'');
   if(normalizedPhone&&existingPhones.has(normalizedPhone)){duplicates++;return}
   if(normalizedPhone)existingPhones.add(normalizedPhone);
   data.subscribers.unshift({id:makeId(),...c,required:'',notes:'',created:now,updated:now});added++
