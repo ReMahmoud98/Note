@@ -756,7 +756,7 @@ public class MainActivity extends FragmentActivity {
                 }
                 // Use page layout analysis and keep word bounding boxes/confidence.
                 // The app groups these words back into the printed ledger's table cells.
-                tess.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO);
+                tess.setPageSegMode(TessBaseAPI.PageSegMode.PSM_SINGLE_BLOCK);
                 tess.setVariable("preserve_interword_spaces", "1");
                 tess.setImage(bitmap);
                 recognized = tess.getHOCRText(0);
