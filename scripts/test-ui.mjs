@@ -4,11 +4,14 @@ import vm from "node:vm";
 import { webcrypto } from "node:crypto";
 
 const source = await readFile("app/src/main/assets/index.html", "utf8");
+const script = await readFile("app/src/main/assets/app.js", "utf8");
+const css = await readFile("app/src/main/assets/app.css", "utf8");
 const activitySource = await readFile("app/src/main/java/com/note/journal/MainActivity.java", "utf8");
 const manifestSource = await readFile("app/src/main/AndroidManifest.xml", "utf8");
-const scripts = [...source.matchAll(/<script>([\s\S]*?)<\/script>/g)];
-assert.equal(scripts.length, 1, "the app should contain one bundled application script");
-const script = scripts[0][1];
+assert.match(source, /href="app\\.css"/, "HTML should load the external stylesheet");
+assert.match(source, /src="app\\.js"/, "HTML should load the external application script");
+assert.doesNotMatch(source, /<script>[\\s\\S]*?<\\/script>/, "application logic should not be embedded in HTML");
+assert.match(css, /\\.side-drawer/, "the stylesheet should include the side navigation");
 
 function between(startText, endText) {
   const start = script.indexOf(startText);
