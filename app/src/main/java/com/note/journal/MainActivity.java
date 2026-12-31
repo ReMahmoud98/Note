@@ -158,6 +158,7 @@ public class MainActivity extends FragmentActivity {
                 getSharedPreferences("note_lock", MODE_PRIVATE).edit()
                     .putString("salt", Base64.encodeToString(salt, Base64.NO_WRAP))
                     .putString("hash", Base64.encodeToString(hash, Base64.NO_WRAP))
+                    .remove("failed_attempts").remove("blocked_until")
                     .apply();
                 return true;
             } catch (Exception e) { return false; }
@@ -167,13 +168,25 @@ public class MainActivity extends FragmentActivity {
             if (pin == null) return false;
             try {
                 SharedPreferences prefs = getSharedPreferences("note_lock", MODE_PRIVATE);
+                if (prefs.getLong("blocked_until", 0L) > System.currentTimeMillis()) return false;
                 String saltText = prefs.getString("salt", null);
                 String hashText = prefs.getString("hash", null);
                 if (saltText == null || hashText == null) return false;
                 byte[] salt = Base64.decode(saltText, Base64.NO_WRAP);
                 byte[] expected = Base64.decode(hashText, Base64.NO_WRAP);
                 byte[] actual = derivePin(pin, salt);
-                return constantTimeEquals(expected, actual);
+                if (constantTimeEquals(expected, actual)) {
+                    prefs.edit().remove("failed_attempts").remove("blocked_until").apply();
+                    return true;
+                }
+                int attempts = prefs.getInt("failed_attempts", 0) + 1;
+                SharedPreferences.Editor editor = prefs.edit().putInt("failed_attempts", attempts);
+                if (attempts >= 5) {
+                    long delay = Math.min(300000L, 30000L * (attempts - 4));
+                    editor.putLong("blocked_until", System.currentTimeMillis() + delay);
+                }
+                editor.apply();
+                return false;
             } catch (Exception e) { return false; }
         }
 
