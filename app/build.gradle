@@ -71,37 +71,45 @@ dependencies {
 }
 
 /*
- * The Arabic OCR model is downloaded at build time and packaged in the APK.
- * Recognition then runs offline on-device; customer images are never uploaded.
+ * Arabic and English OCR models are downloaded at build time and packaged in
+ * the APK. Recognition then runs offline on-device; customer images are never uploaded.
  */
 tasks.register('downloadArabicOcrModel') {
-    def modelFile = generatedOcrAssets.get().file('tessdata/ara.traineddata').asFile
-    outputs.file(modelFile)
+    def modelSpecs = [
+        ara: [minBytes: 500000L, maxBytes: 5000000L],
+        eng: [minBytes: 500000L, maxBytes: 10000000L]
+    ]
+    def modelFiles = modelSpecs.keySet().collect { code ->
+        generatedOcrAssets.get().file("tessdata/${code}.traineddata").asFile
+    }
+    outputs.files(modelFiles)
     doLast {
-        if (!modelFile.exists() || modelFile.length() < 500000L || modelFile.length() > 5000000L) {
-            modelFile.parentFile.mkdirs()
-            def temporaryFile = new File(modelFile.parentFile, 'ara.traineddata.download')
-            temporaryFile.delete()
-            def connection = new URL('https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/ara.traineddata').openConnection()
-            connection.connectTimeout = 20000
-            connection.readTimeout = 90000
-            connection.setRequestProperty('User-Agent', 'Note-Android-Build')
-            connection.inputStream.withCloseable { input ->
-                temporaryFile.withOutputStream { output -> input.transferTo(output) }
-            }
-            if (temporaryFile.length() < 500000L || temporaryFile.length() > 5000000L) {
+        modelSpecs.each { code, limits ->
+            def modelFile = generatedOcrAssets.get().file("tessdata/${code}.traineddata").asFile
+            if (!modelFile.exists() || modelFile.length() < limits.minBytes || modelFile.length() > limits.maxBytes) {
+                modelFile.parentFile.mkdirs()
+                def temporaryFile = new File(modelFile.parentFile, "${code}.traineddata.download")
                 temporaryFile.delete()
-                throw new GradleException('Downloaded Arabic OCR model has an unexpected size')
-            }
-            if (modelFile.exists()) modelFile.delete()
-            if (!temporaryFile.renameTo(modelFile)) {
-                temporaryFile.delete()
-                throw new GradleException('Could not install the Arabic OCR model into generated assets')
+                def connection = new URL("https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/${code}.traineddata").openConnection()
+                connection.connectTimeout = 20000
+                connection.readTimeout = 90000
+                connection.setRequestProperty('User-Agent', 'Note-Android-Build')
+                connection.inputStream.withCloseable { input ->
+                    temporaryFile.withOutputStream { output -> input.transferTo(output) }
+                }
+                if (temporaryFile.length() < limits.minBytes || temporaryFile.length() > limits.maxBytes) {
+                    temporaryFile.delete()
+                    throw new GradleException("Downloaded ${code} OCR model has an unexpected size")
+                }
+                if (modelFile.exists()) modelFile.delete()
+                if (!temporaryFile.renameTo(modelFile)) {
+                    temporaryFile.delete()
+                    throw new GradleException("Could not install the ${code} OCR model into generated assets")
+                }
             }
         }
     }
 }
-
 tasks.named('preBuild').configure {
     dependsOn('downloadArabicOcrModel')
 }
