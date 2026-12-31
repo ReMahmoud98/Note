@@ -234,3 +234,15 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
 .row>*{min-width:0}
 .form-grid>*{min-width:0}
+
+/* Compact, wrapping filters keep every category visible on narrow phones. */
+.chips{flex-wrap:wrap;overflow:visible;gap:6px;padding:8px 0}
+.chips button{min-height:38px;padding:7px 10px}
+.fab{bottom:calc(12px + env(safe-area-inset-bottom, 0px));max-width:calc(100% - 24px);z-index:10}
+@media(max-width:520px){
+ .home-header{gap:8px}
+ .stats{gap:7px}
+ .stat{min-width:0;overflow-wrap:anywhere}
+ .welcome-card{padding:12px}
+ .sort-row{flex-wrap:wrap}
+}
