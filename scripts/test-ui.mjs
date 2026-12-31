@@ -178,6 +178,14 @@ assert.equal(ocrRows[0].phone, "0591234567");
 assert.equal(ocrRows[0].amount, "120");
 assert.equal(ocrRows[0].accumulated, "30");
 assert.equal(ocrRows[0].include, true);
+const scannedColumns = ocrContext.ocr.parseSubscriberOcrText("سعاد حسن    ٠٥٩ ١٢٣ ٤٥٦٧    نابلس    ٧٥    ١٢٥    مفصول");
+assert.equal(scannedColumns.length, 1);
+assert.equal(scannedColumns[0].fullName, "سعاد حسن");
+assert.equal(scannedColumns[0].phone, "0591234567");
+assert.equal(scannedColumns[0].address, "نابلس");
+assert.equal(scannedColumns[0].amount, "75");
+assert.equal(scannedColumns[0].accumulated, "125");
+assert.equal(scannedColumns[0].status, "disconnected");
 
 assert.equal(api.csvCell("plain"), '"plain"');
 assert.equal(api.csvCell('a "quote"'), '"a ""quote"""');
