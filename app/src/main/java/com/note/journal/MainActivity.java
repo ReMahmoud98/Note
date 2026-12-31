@@ -120,7 +120,7 @@ public class MainActivity extends FragmentActivity {
                 try {
                     Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
                     intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-                    String locale = "en".equals(language) ? "en-US" : "ar-PS";
+                    String locale = "en".equals(language) ? "en-US" : "ar";
                     intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, locale);
                     intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, locale);
                     intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Note");
