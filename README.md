@@ -44,7 +44,7 @@ An offline-first Android productivity notebook with Arabic and English interface
 - AndroidX WebKit asset loading keeps the offline UI on a stable local HTTPS origin.
 - Network access on first Gradle sync to resolve AndroidX Biometric.
 
-Open the repository in Android Studio and sync the Gradle project. The APK has intentionally not been built and tests have not been run; both require the owner's approval.
+Open the repository in Android Studio and sync the Gradle project. The APK has intentionally not been built and tests have not been run; both require the owner's approval. A manual-only GitHub Actions workflow is available at Actions → Build Android APK; it runs only when explicitly started and uploads a debug APK artifact.
 
 ## Data and privacy
 - Notes and attachments are stored locally in the app's private WebView storage.
