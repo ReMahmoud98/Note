@@ -198,7 +198,17 @@ function syncNativeReminders(){
  return changed;
 }
 window.refreshReminders=function(){let changed=syncNativeReminders();if(changed&&(view==='home'||view==='calendar'))render()};
-function style(){document.title=t('app');document.documentElement.lang=data.lang;document.documentElement.dir=data.lang==='ar'?'rtl':'ltr';document.body.className=data.dark?'dark':'';document.documentElement.style.setProperty('--accent',data.accent||'#147762');document.documentElement.style.fontSize=(data.fontSize||16)+'px';if(window.NoteDevice&&NoteDevice.setSystemBarTheme)NoteDevice.setSystemBarTheme(!!data.dark)}
+let appliedStyleKey=null,appliedBarDark=null;
+function style(){
+ const key=JSON.stringify([data.lang,!!data.dark,data.accent||'#147762',data.fontSize||16]);
+ if(key!==appliedStyleKey){
+  document.title=t('app');document.documentElement.lang=data.lang;document.documentElement.dir=data.lang==='ar'?'rtl':'ltr';
+  document.body.className=data.dark?'dark':'';
+  document.documentElement.style.setProperty('--accent',data.accent||'#147762');
+  document.documentElement.style.fontSize=(data.fontSize||16)+'px';appliedStyleKey=key;
+ }
+ if(appliedBarDark!==!!data.dark&&window.NoteDevice&&NoteDevice.setSystemBarTheme){NoteDevice.setSystemBarTheme(!!data.dark);appliedBarDark=!!data.dark}
+}
 function btn(label,action,cls=''){return '<button class="'+cls+'" onclick="'+action+'">'+esc(t(label))+'</button>'}
 function menuButton(){
  return '<button class="menu-button" type="button" aria-label="'+esc(t('menu'))+'" title="'+esc(t('menu'))+'" onclick="openDrawer()"><span></span><span></span><span></span></button>'
@@ -402,7 +412,7 @@ function parseSubscriberOcrText(raw){
    fullName=remaining.replace(/[,:;،؛|]+/g,' ').replace(/\s+/g,' ').trim();
   }
   const money=value=>{let n=Number(String(value||'').replace(/,/g,''));return Number.isFinite(n)&&n>=0&&n<=1e12?String(Math.round(n*100)/100):'0'};
-  return {raw:line,fullName:fullName.slice(0,160),phone,address,amount:money(values[0]),accumulated:money(values[1]),status,include:fullName.length>=2}
+  return {raw:line,fullName:fullName.slice(0,160),phone,address,amount:money(values[0]),accumulated:money(values[1]),status,include:fullName.length>=2&&!!phone&&!/^(الاسم|اسم المشترك|رقم الجوال|العنوان|المبلغ|name|phone)(\s|$)/i.test(fullName)}
  }).filter(x=>x.raw)
 }
 function closeSubscriberOcrReview(){
