@@ -153,6 +153,15 @@ public class MainActivity extends FragmentActivity {
     }
 
     public class NoteBridge {
+        @JavascriptInterface public boolean resetDataKey() {
+            try {
+                KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
+                keyStore.load(null);
+                if (keyStore.containsAlias(DATA_KEY_ALIAS)) keyStore.deleteEntry(DATA_KEY_ALIAS);
+                return true;
+            } catch (Exception e) { return false; }
+        }
+
         @JavascriptInterface public String encryptData(String plainText) {
             if (plainText == null) return null;
             try {
