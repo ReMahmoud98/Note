@@ -435,14 +435,14 @@ function parseSubscriberOcrText(raw){
     const getCell=(row,key)=>row.words.filter(w=>bounds[key]&&w.cx>=bounds[key].left&&w.cx<bounds[key].right);
     const textCell=(cell,minConfidence=60,rtl=false)=>cell.filter(w=>w.conf>=minConfidence).sort((a,b)=>rtl?b.cx-a.cx:a.cx-b.cx).map(w=>w.text).join(' ').trim();
     const numberCell=cell=>{
-     const text=westernDigits(textCell(cell,48,false)).replace(/[٬،]/g,'.').replace(/,/g,'.').replace(/[^\d.-]/g,'');
+     const text=westernDigits(textCell(cell,48,false)).replace(/[٬،٫]/g,'.').replace(/,/g,'.').replace(/[^\d.-]/g,'');
      const found=text.match(/-?\d{1,10}(?:\.\d{1,2})?/);
      if(!found)return '';
      const n=Number(found[0]);return Number.isFinite(n)&&Math.abs(n)<=1e12?String(Math.round(n*100)/100):'';
     };
     const candidates=[];
     rows.filter(row=>row!==header&&row.cy>header.cy+medianHeight*1.25).forEach(row=>{
-     const nameWords=getCell(row,'fullName').filter(w=>w.conf>=62&&/[\u0600-\u06ff]/.test(w.text)&&/[^\W\d_]/u.test(w.text));
+     const nameWords=getCell(row,'fullName').filter(w=>w.conf>=62&&/[\u0600-\u06ff]/.test(w.text)&&/[\u0600-\u06ffA-Za-z]/.test(w.text));
      const fullName=nameWords.sort((a,b)=>b.cx-a.cx).map(w=>w.text.replace(/[^\u0600-\u06ffA-Za-z'()-]/g,'')).filter(Boolean).join(' ').replace(/\s+/g,' ').trim();
      const phoneText=westernDigits(textCell(getCell(row,'phone'),48,false)),digits=phoneText.replace(/\D/g,'');
      const phoneMatch=digits.match(/(?:970)?0?5[69]\d{7}/);let phone=phoneMatch?phoneMatch[0]:'';
