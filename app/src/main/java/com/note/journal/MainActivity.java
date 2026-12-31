@@ -21,6 +21,8 @@ import android.print.PrintAttributes;
 import android.print.PrintManager;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
+import android.webkit.ValueCallback;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -39,11 +41,13 @@ public class MainActivity extends Activity {
     private static final int REQ_IMAGE = 4101;
     private static final int REQ_AUDIO = 4102;
     private static final int REQ_NOTIFICATIONS = 4103;
+    private static final int REQ_FILE = 4104;
     private static final String CHANNEL_ID = "note_reminders";
     private WebView web;
     private MediaRecorder recorder;
     private File recordingFile;
     private boolean isRecording = false;
+    private ValueCallback<Uri[]> filePathCallback;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -58,6 +62,20 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return true;
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                    FileChooserParams params) {
+                if (filePathCallback != null) filePathCallback.onReceiveValue(null);
+                filePathCallback = callback;
+                try {
+                    startActivityForResult(params.createIntent(), REQ_FILE);
+                    return true;
+                } catch (Exception e) {
+                    filePathCallback = null;
+                    return false;
+                }
             }
         });
         web.addJavascriptInterface(new NoteBridge(), "NoteDevice");
@@ -180,6 +198,10 @@ public class MainActivity extends Activity {
                 AlarmManager alarms = (AlarmManager) getSystemService(ALARM_SERVICE);
                 if (alarms == null) return false;
                 alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending);
+                String savedTitle = Base64.encodeToString((title == null ? "Note" : title).getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP | Base64.URL_SAFE);
+                String savedMessage = Base64.encodeToString((message == null ? "" : message).getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP | Base64.URL_SAFE);
+                getSharedPreferences("note_reminders", MODE_PRIVATE).edit()
+                    .putString(id, atMillis + "|" + savedTitle + "|" + savedMessage).apply();
                 return true;
             } catch (Exception e) { return false; }
         }
@@ -195,6 +217,7 @@ public class MainActivity extends Activity {
                 if (alarms != null) alarms.cancel(pending);
                 pending.cancel();
             }
+            getSharedPreferences("note_reminders", MODE_PRIVATE).edit().remove(id).apply();
         }
 
         @JavascriptInterface public void startRecording() {
@@ -292,6 +315,14 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent result) {
         super.onActivityResult(requestCode, resultCode, result);
+        if (requestCode == REQ_FILE) {
+            if (filePathCallback != null) {
+                Uri[] selected = WebChromeClient.FileChooserParams.parseResult(resultCode, result);
+                filePathCallback.onReceiveValue(selected);
+                filePathCallback = null;
+            }
+            return;
+        }
         if (requestCode != REQ_IMAGE || resultCode != RESULT_OK || result == null || result.getData() == null) return;
         try {
             Uri uri = result.getData();
@@ -315,7 +346,7 @@ public class MainActivity extends Activity {
             String encoded = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
             runJs("window.onImagePicked && window.onImagePicked('data:image/jpeg;base64," + encoded + "')");
         } catch (Exception e) {
-            runJs("window.onAudioError && window.onAudioError()");
+            runJs("window.onImageError && window.onImageError()");
         }
     }
 
@@ -328,6 +359,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         releaseRecorder();
+        if (filePathCallback != null) { filePathCallback.onReceiveValue(null); filePathCallback = null; }
         if (web != null) {
             web.removeJavascriptInterface("NoteDevice");
             web.destroy();
