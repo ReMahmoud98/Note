@@ -129,6 +129,7 @@ function removePin(){if(window.NoteDevice&&NoteDevice.clearPin&&NoteDevice.clear
 function lockNow(){if(window.NoteDevice&&NoteDevice.hasPin&&NoteDevice.hasPin()){unlocked=false;view='home';render()}else alert(t('pinHint'))}
 window.onExportSaved=function(ok){alert(ok?(data.lang==='ar'?'تم حفظ الملف':'File saved'):t('error'))};
 function backup(){let payload=JSON.stringify(data,null,2);if(window.NoteDevice&&NoteDevice.saveTextFile)NoteDevice.saveTextFile('Note-backup.json','application/json',payload);else if(window.NoteDevice&&NoteDevice.share)NoteDevice.share(payload)}
+window.autoLock=()=>{if(window.NoteDevice&&NoteDevice.hasPin&&NoteDevice.hasPin()){unlocked=false;view='home';render()}};
 window.handleBack=()=>{if(!unlocked)return true;if(document.getElementById('newMenu')){closeNewMenu();return true}if(view==='image'){view='edit';render();return true}if(view!=='home'){view='home';render();return true}return false};
 initStore();
 </script></body></html>
