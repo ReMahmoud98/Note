@@ -231,3 +231,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
  .subscriber-actions{grid-template-columns:1fr}
  .toolbar>button{flex-basis:100%}
 }
+
+.row>*{min-width:0}
+.form-grid>*{min-width:0}
