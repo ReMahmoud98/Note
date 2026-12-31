@@ -224,30 +224,30 @@ const hocrWord = (value, left, top, width = 55, confidence = 95) =>
   "<span class='ocrx_word' title='bbox " + left + " " + top + " " + (left + width) + " " + (top + 18) + "; x_wconf " + confidence + "'>" + value + "</span>";
 const hocrHeader = [
   hocrWord("ملاحظات", 60, 50, 80),
-  hocrWord("المطلوب", 260, 50, 80),
-  hocrWord("المبلغ", 460, 50, 80),
-  hocrWord("المتأخرات", 650, 50, 110),
-  hocrWord("المنطقة", 850, 50, 80),
-  hocrWord("الجوال", 1000, 50, 120),
-  hocrWord("الاسم", 1250, 50, 80)
+  hocrWord("المطلوب", 260, 55, 80),
+  hocrWord("المبلغ", 460, 60, 80),
+  hocrWord("المتأخرات", 650, 65, 110),
+  hocrWord("المنطقة", 850, 70, 80),
+  hocrWord("الجوال", 1000, 75, 120),
+  hocrWord("الاسم", 1250, 80, 80)
 ].join("");
 const hocrRows = [
   hocrWord("ملاحظة_بخط_اليد", 60, 110, 100, 96),
   hocrWord("31.54", 260, 110),
-  hocrWord("31.50", 460, 110),
-  hocrWord("0.04", 650, 110),
-  hocrWord("N3", 850, 110),
-  hocrWord("0591234567", 1000, 110, 100),
-  hocrWord("أحمد", 1280, 110, 55),
-  hocrWord("علي", 1190, 110, 35),
+  hocrWord("31.50", 460, 115),
+  hocrWord("0.04", 650, 120),
+  hocrWord("N3", 850, 125),
+  hocrWord("0591234567", 1000, 130, 100),
+  hocrWord("أحمد", 1280, 135, 55),
+  hocrWord("علي", 1190, 135, 35),
   hocrWord("خربشة_قلم", 60, 160, 100, 96),
   hocrWord("123.72", 260, 160),
-  hocrWord("22.50", 460, 160),
-  hocrWord("-0.17", 650, 160),
-  hocrWord("N4", 850, 160),
-  hocrWord("0561234567", 1000, 160, 100),
-  hocrWord("سعاد", 1280, 160, 55),
-  hocrWord("حسن", 1190, 160, 35)
+  hocrWord("22.50", 460, 165),
+  hocrWord("-0.17", 650, 170),
+  hocrWord("N4", 850, 175),
+  hocrWord("0561234567", 1000, 180, 100),
+  hocrWord("سعاد", 1280, 185, 55),
+  hocrWord("حسن", 1190, 185, 35)
 ].join("");
 const ledgerHocr = "<div class='ocr_page' title='image \"ledger.jpg\"; bbox 0 0 1500 1200; ppageno 0'>" + hocrHeader + hocrRows + "</div>";
 const tableRows = ocrContext.ocr.parseSubscriberOcrText(ledgerHocr);
