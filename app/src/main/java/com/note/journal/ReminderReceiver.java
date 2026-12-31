@@ -31,7 +31,7 @@ public class ReminderReceiver extends BroadcastReceiver {
         long scheduledAt = intent.getLongExtra("atMillis", System.currentTimeMillis());
 
         Intent open = new Intent(context, MainActivity.class);
-        open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         if (id != null) open.putExtra("note_id", id);
         PendingIntent content = PendingIntent.getActivity(
             context, id == null ? 0 : id.hashCode(), open,
