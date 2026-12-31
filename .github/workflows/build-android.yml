@@ -42,19 +42,9 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Validate embedded JavaScript syntax
+      - name: Validate application JavaScript syntax and UI tests
         run: |
-          python3 - <<'PY'
-          import pathlib
-          import re
-
-          html = pathlib.Path('app/src/main/assets/index.html').read_text(encoding='utf-8')
-          scripts = re.findall(r'<script>(.*?)</script>', html, re.S)
-          if len(scripts) != 1:
-              raise SystemExit(f'Expected one inline application script, found {len(scripts)}')
-          pathlib.Path('/tmp/note-ui.js').write_text(scripts[0], encoding='utf-8')
-          PY
-          node --check /tmp/note-ui.js
+          node --check app/src/main/assets/app.js
           node scripts/test-ui.mjs
 
       - name: Run Android unit tests
