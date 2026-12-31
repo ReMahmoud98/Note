@@ -26,9 +26,9 @@ public class ReminderReceiver extends BroadcastReceiver {
         String title = intent.getStringExtra("title");
         String message = intent.getStringExtra("message");
         String id = intent.getStringExtra("id");
-        String repeat = validRepeat(intent.getStringExtra("repeat"));
+        String repeat = ReminderSchedule.validRepeat(intent.getStringExtra("repeat"));
         long scheduledAt = intent.getLongExtra("atMillis", System.currentTimeMillis());
-        int repeatDay = intent.getIntExtra("repeatDay", dayOfMonth(scheduledAt));
+        int repeatDay = intent.getIntExtra("repeatDay", ReminderSchedule.dayOfMonth(scheduledAt));
 
         Intent open = new Intent(context, MainActivity.class);
         open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -68,8 +68,8 @@ public class ReminderReceiver extends BroadcastReceiver {
 
     private void scheduleNext(Context context, String id, String title, String message,
                               String repeat, long baseMillis, int preferredDay) {
-        String safeRepeat = validRepeat(repeat);
-        long nextAt = nextOccurrence(baseMillis, safeRepeat, preferredDay, System.currentTimeMillis());
+        String safeRepeat = ReminderSchedule.validRepeat(repeat);
+        long nextAt = ReminderSchedule.nextOccurrence(baseMillis, safeRepeat, preferredDay, System.currentTimeMillis());
         if (nextAt <= 0L) {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(id).apply();
             return;
@@ -114,12 +114,12 @@ public class ReminderReceiver extends BroadcastReceiver {
                 String[] parts = ((String) entry.getValue()).split("\\|", 5);
                 if (parts.length < 3) { cleanup.remove(entry.getKey()); continue; }
                 long at = Long.parseLong(parts[0]);
-                String repeat = parts.length >= 4 ? validRepeat(parts[3]) : "none";
-                int preferredDay = parts.length >= 5 ? Integer.parseInt(parts[4]) : dayOfMonth(at);
-                if (preferredDay < 1 || preferredDay > 31) preferredDay = dayOfMonth(at);
+                String repeat = parts.length >= 4 ? ReminderSchedule.validRepeat(parts[3]) : "none";
+                int preferredDay = parts.length >= 5 ? Integer.parseInt(parts[4]) : ReminderSchedule.dayOfMonth(at);
+                if (preferredDay < 1 || preferredDay > 31) preferredDay = ReminderSchedule.dayOfMonth(at);
                 if (at <= now) {
                     if ("none".equals(repeat)) { cleanup.remove(entry.getKey()); continue; }
-                    at = nextOccurrence(at, repeat, preferredDay, now);
+                    at = ReminderSchedule.nextOccurrence(at, repeat, preferredDay, now);
                     if (at <= 0L) { cleanup.remove(entry.getKey()); continue; }
                 }
                 String title = new String(Base64.decode(parts[1], Base64.NO_WRAP | Base64.URL_SAFE), StandardCharsets.UTF_8);
