@@ -9,13 +9,13 @@ An offline-first Android productivity notebook with Arabic and English interface
 - Optional daily, weekly, and monthly repeating reminders, restored across device restarts.
 - Reminder notifications open the corresponding note directly after unlocking, when app lock is enabled.
 - App PIN protection also shields app screenshots and recent-task previews while the app is in the background.
-- Reminder permissions are checked before scheduling; recurring alarms keep their next date synchronized with the app.
+- Reminder permissions are checked before scheduling; saved reminders are re-armed when permission is later enabled, and monthly repeats retain their intended day across short months.
 - Notes, daily journal entries, and task lists.
 - Starter templates for blank notes, daily journals, meetings, study notes, ideas, and tasks.
 - Automatic local saving in IndexedDB, plus migration from the earlier localStorage store, served from a secure local HTTPS origin via WebViewAssetLoader.
 - Local database encryption at rest using AES-GCM with an Android Keystore-managed key; a protected recovery screen avoids overwriting data when decryption fails.
 - Legacy unencrypted localStorage data is migrated into encrypted IndexedDB storage on first successful open.
-- Debounced autosave with a final flush when Android backgrounds the app.
+- Debounced autosave with a final flush when Android backgrounds the app; backup restoration waits for the IndexedDB write to complete.
 - Search across titles, text, categories, and task items.
 - Category chips, pinned notes, favorites, archive, trash, and permanent deletion.
 - Sorting by newest, oldest, or title.
