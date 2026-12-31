@@ -154,7 +154,7 @@ assert.match(activitySource, /tess\.getHOCRText\(0\)/);
 assert.match(activitySource, /tess\.init\(root\.getAbsolutePath\(\), "ara\+eng"\)/);
 assert.match(activitySource, /removeBluePenInk\(bitmap\)/);
 assert.match(activitySource, /private void removeBluePenInk\(Bitmap bitmap\)/);
-assert.match(activitySource, /TessBaseAPI\.PageSegMode\.PSM_AUTO/);
+assert.match(activitySource, /TessBaseAPI\.PageSegMode\.PSM_SINGLE_BLOCK/);
 assert.match(activitySource, /bitmap\.getHeight\(\) > bitmap\.getWidth\(\) \* 1\.08f/);
 assert.match(activitySource, /REQ_SUBSCRIBER_CAMERA/);
 assert.match(activitySource, /REQ_SUBSCRIBER_SCAN/);
@@ -260,6 +260,22 @@ assert.equal(tableRows[1].accumulated, "-0.17", "negative arrears should be read
 assert.equal(tableRows[1].required, "123.72");
 assert.ok(!tableRows[0].raw.includes("ملاحظة_بخط_اليد"), "handwritten notes column must not enter imported row data");
 assert.ok(!tableRows[1].raw.includes("خربشة_قلم"), "pen scribbles must be excluded from imported row data");
+const headerWithoutNotes = [
+  hocrWord("المطلوب", 260, 50, 80), hocrWord("المبلغ", 460, 50, 80),
+  hocrWord("المتأخرات", 650, 50, 110), hocrWord("المنطقة", 850, 50, 80),
+  hocrWord("الجوال", 1000, 50, 120), hocrWord("الاسم", 1250, 50, 80)
+].join("");
+const rowWithoutNotes = [
+  hocrWord("رقم_مكتوب_بالقلم", 60, 110, 120, 99), hocrWord("31.54", 260, 110),
+  hocrWord("31.50", 460, 110), hocrWord("0.04", 650, 110),
+  hocrWord("N3", 850, 110), hocrWord("0591234567", 1000, 110, 100),
+  hocrWord("علي", 1190, 110, 35), hocrWord("أحمد", 1280, 110, 55)
+].join("");
+const hocrWithoutNotesHeader = "<div class='ocr_page' title='image ledger.jpg; bbox 0 0 1500 1200; ppageno 0'>" + headerWithoutNotes + rowWithoutNotes + "</div>";
+const rowWithMissingNotesHeading = ocrContext.ocr.parseSubscriberOcrText(hocrWithoutNotesHeader);
+assert.equal(rowWithMissingNotesHeading.length, 1);
+assert.equal(rowWithMissingNotesHeading[0].fullName, "أحمد علي");
+assert.ok(!rowWithMissingNotesHeading[0].raw.includes("رقم_مكتوب_بالقلم"), "unlabelled left notes column should be excluded too");
 
 assert.equal(api.csvCell("plain"), '"plain"');
 assert.equal(api.csvCell('a "quote"'), '"a ""quote"""');
