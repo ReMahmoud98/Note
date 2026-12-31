@@ -136,7 +136,13 @@ function syncNativeReminders(){
  data.notes.forEach(n=>{
   let next=Number(NoteDevice.getReminderTime(n.id)||0);
   if(next>now&&next!==n.reminder){n.reminder=next;changed=true}
-  else if(n.reminder>0&&n.reminder<=now&&next<=0){n.reminder=0;changed=true}
+  else if(n.reminder>now&&next<=0&&NoteDevice.notificationsEnabled&&NoteDevice.notificationsEnabled()&&NoteDevice.scheduleReminder){
+   let message=(n.body||(n.tasks||[]).map(x=>x.text).join(', ')).slice(0,120);
+   if(NoteDevice.scheduleReminder(n.id,n.title||t('untitled'),message,n.reminder,n.repeat||'none')){
+    let scheduled=Number(NoteDevice.getReminderTime(n.id)||0);
+    if(scheduled>0&&scheduled!==n.reminder){n.reminder=scheduled;changed=true}
+   }
+  }else if(n.reminder>0&&n.reminder<=now&&next<=0){n.reminder=0;changed=true}
  });
  if(changed)persist();
  return changed;
