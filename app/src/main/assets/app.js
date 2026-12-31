@@ -525,7 +525,7 @@ function addSubscriberOcrCandidates(){
   const normalizedPhone=normalizeSubscriberPhone(c.phone);
   if(normalizedPhone&&existingPhones.has(normalizedPhone)){duplicates++;return}
   if(normalizedPhone)existingPhones.add(normalizedPhone);
-  data.subscribers.unshift({id:makeId(),...c,required:'',notes:'',created:now,updated:now});added++
+  data.subscribers.unshift({id:makeId(),...c,notes:'',created:now,updated:now});added++
  });
  closeSubscriberOcrReview();persist();subscriberSearch='';subscriberFilter='all';view='subscribers';render();
  if(duplicates)alert((data.lang==='ar'?'تم تجاوز ':'Skipped ')+duplicates+(data.lang==='ar'?' سجلات مكررة. أضيف ':' duplicate records. Added ')+added)
