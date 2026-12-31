@@ -1,40 +1,43 @@
-# Note — Android Notes & Journal
+# Note — Android Notes, Journal & Tasks
 
-An offline-first Android notes app with Arabic and English interfaces.
+An offline-first Android productivity notebook with Arabic and English interfaces.
 
-## Current features
-- Arabic RTL and English LTR interface with live language switching.
-- Notes, journal entries and task lists.
-- Autosave to IndexedDB (with a legacy localStorage migration path).
-- Search across titles, note text, categories and task text.
-- Pinned notes, favorites, categories, archive and trash.
-- Sort by recent, oldest or title.
-- Note color, app accent color, dark mode and adjustable text size.
-- Task priority, completion progress and due reminders.
-- Android notifications with reminder restoration after device reboot.
-- Photo attachments with device-side resizing/compression.
-- Voice recording attachments.
-- Android print flow for Save as PDF.
-- Share notes, import backups and save JSON backup files.
-- Optional app PIN using salted PBKDF2-HMAC-SHA256 verification.
-- Optional biometric/device-credential unlock when supported by the device.
+## Features in this version
+- Arabic RTL and English LTR with live language switching.
+- Notes, daily journal entries, and task lists.
+- Starter templates for blank notes, daily journals, meetings, study notes, ideas, and tasks.
+- Automatic local saving in IndexedDB, plus migration from the earlier localStorage store.
+- Search across titles, text, categories, and task items.
+- Category chips, pinned notes, favorites, archive, trash, and permanent deletion.
+- Sorting by newest, oldest, or title.
+- Note colors, app accent colors, dark mode, and adjustable text size.
+- Task priorities and completion progress.
+- Upcoming reminders delivered by Android notifications, with recovery after device reboot.
+- Photo attachments resized on-device.
+- Voice recordings attached to notes.
+- Android print flow for printing or saving a note as PDF.
+- Share notes and export plain-text files.
+- Save and import JSON backup files through Android's document picker.
+- Optional app PIN with salted PBKDF2-HMAC-SHA256 verification.
+- Optional biometric or Android device-credential unlock when supported.
 
 ## Project structure
-- `app/src/main/assets/index.html`: bilingual app interface and local data layer.
+- `app/src/main/assets/index.html`: bilingual UI, editor, templates, and local data layer.
 - `app/src/main/java/com/note/journal/MainActivity.java`: Android WebView host and native integrations.
-- `app/src/main/java/com/note/journal/ReminderReceiver.java`: notifications and reboot reminder recovery.
+- `app/src/main/java/com/note/journal/ReminderReceiver.java`: notification delivery and reboot recovery.
+- `app/src/main/res`: launcher artwork, app theme, and localized Android app name.
 
 ## Build requirements
 - Android Studio with Android SDK 35.
 - JDK 17.
-- Android Gradle Plugin 8.7.3 / Gradle 8.9.
-- Network access during the first Gradle sync to resolve AndroidX Biometric.
+- Android Gradle Plugin 8.7.3 and Gradle 8.9.
+- Network access on first Gradle sync to resolve AndroidX Biometric.
 
-Open this repository in Android Studio to sync the Gradle project. The APK and tests have intentionally not been run; they require the owner's approval.
+Open the repository in Android Studio and sync the Gradle project. The APK has intentionally not been built and tests have not been run; both require the owner's approval.
 
-## Data and privacy notes
-- Notes and attachments are stored locally on the device in the app's private WebView storage.
-- The PIN protects the app's user interface; it does not encrypt the local notes database.
-- Back up important data using Settings → Export backup.
-- Reminders are device-local and depend on notification permission and Android background scheduling.
-- There is no cloud synchronization in this version.
+## Data and privacy
+- Notes and attachments are stored locally in the app's private WebView storage.
+- The PIN protects access to the app UI; it does not encrypt the local notes database.
+- Use Settings → Export backup to save important data.
+- Reminder delivery depends on Android notification permission and the operating system's background scheduling.
+- This version has no cloud synchronization.
