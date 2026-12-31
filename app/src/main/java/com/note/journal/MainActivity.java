@@ -12,6 +12,8 @@ import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.Matrix;
+import android.provider.MediaStore;
 import android.media.MediaRecorder;
 import android.net.Uri;
 import android.os.Build;
@@ -30,6 +32,9 @@ import androidx.fragment.app.FragmentActivity;
 import androidx.biometric.BiometricManager;
 import androidx.biometric.BiometricPrompt;
 import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
+import androidx.exifinterface.media.ExifInterface;
+import cz.adaptech.tesseract4android.TessBaseAPI;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -44,6 +49,7 @@ import androidx.webkit.WebViewClientCompat;
 import android.print.PrintDocumentAdapter;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -63,6 +69,8 @@ public class MainActivity extends FragmentActivity {
     private static final int REQ_FILE = 4104;
     private static final int REQ_EXPORT = 4105;
     private static final int REQ_DICTATION = 4106;
+    private static final int REQ_SUBSCRIBER_SCAN = 4107;
+    private static final int REQ_SUBSCRIBER_CAMERA = 4108;
     private static final String CHANNEL_ID = "note_reminders";
     private static final String DATA_KEY_ALIAS = "note_local_data_aes_gcm";
     private WebView web;
@@ -78,6 +86,8 @@ public class MainActivity extends FragmentActivity {
     private String pendingSharedText;
     private boolean pendingNewNote;
     private final ArrayList<String> pendingSharedImages = new ArrayList<>();
+    private Uri pendingSubscriberCameraUri;
+    private File pendingSubscriberCameraFile;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -361,6 +371,52 @@ public class MainActivity extends FragmentActivity {
             });
         }
 
+        @JavascriptInterface public void dialNumber(String number) {
+            runOnUiThread(() -> {
+                String safeNumber = number == null ? "" : number.replaceAll("[^0-9+*#]", "");
+                if (safeNumber.isEmpty()) return;
+                try {
+                    Intent intent = new Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", safeNumber, null));
+                    startActivity(intent);
+                } catch (Exception ignored) {}
+            });
+        }
+
+        @JavascriptInterface public void captureSubscriberScan() {
+            runOnUiThread(() -> {
+                try {
+                    File directory = new File(getCacheDir(), "subscriber-scans");
+                    if (!directory.exists() && !directory.mkdirs()) throw new IllegalStateException("scan cache unavailable");
+                    pendingSubscriberCameraFile = File.createTempFile("subscriber_scan_", ".jpg", directory);
+                    pendingSubscriberCameraUri = FileProvider.getUriForFile(
+                        MainActivity.this, getPackageName() + ".fileprovider", pendingSubscriberCameraFile);
+                    Intent intent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+                    intent.putExtra(MediaStore.EXTRA_OUTPUT, pendingSubscriberCameraUri);
+                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                    pickerInProgress = true;
+                    startActivityForResult(intent, REQ_SUBSCRIBER_CAMERA);
+                } catch (Exception e) {
+                    pickerInProgress = false;
+                    clearPendingSubscriberCamera();
+                    runJs("window.onSubscriberOcrError && window.onSubscriberOcrError()");
+                }
+            });
+        }
+
+        @JavascriptInterface public void pickSubscriberScan() {
+            runOnUiThread(() -> {
+                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("image/*");
+                pickerInProgress = true;
+                try { startActivityForResult(intent, REQ_SUBSCRIBER_SCAN); }
+                catch (Exception e) {
+                    pickerInProgress = false;
+                    runJs("window.onSubscriberOcrError && window.onSubscriberOcrError()");
+                }
+            });
+        }
+
         @JavascriptInterface public void printNote(String title, String html) {
             runOnUiThread(() -> {
                 WebView printView = new WebView(MainActivity.this);
@@ -582,6 +638,103 @@ public class MainActivity extends FragmentActivity {
         }
     }
 
+    private void recognizeSubscriberImage(Uri uri) {
+        if (uri == null) {
+            runJs("window.onSubscriberOcrError && window.onSubscriberOcrError()");
+            return;
+        }
+        runJs("window.onSubscriberOcrStarted && window.onSubscriberOcrStarted()");
+        new Thread(() -> {
+            Bitmap bitmap = null;
+            TessBaseAPI tess = null;
+            String recognized = "";
+            int confidence = 0;
+            boolean success = false;
+            try {
+                BitmapFactory.Options bounds = new BitmapFactory.Options();
+                bounds.inJustDecodeBounds = true;
+                try (InputStream in = getContentResolver().openInputStream(uri)) {
+                    if (in == null) throw new IllegalStateException("image unavailable");
+                    BitmapFactory.decodeStream(in, null, bounds);
+                }
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw new IllegalStateException("invalid image");
+                int sample = 1;
+                while (bounds.outWidth / sample > 2200 || bounds.outHeight / sample > 2200) sample *= 2;
+                BitmapFactory.Options options = new BitmapFactory.Options();
+                options.inSampleSize = sample;
+                try (InputStream in = getContentResolver().openInputStream(uri)) {
+                    if (in == null) throw new IllegalStateException("image unavailable");
+                    bitmap = BitmapFactory.decodeStream(in, null, options);
+                }
+                if (bitmap == null) throw new IllegalStateException("image decode failed");
+
+                int orientation = ExifInterface.ORIENTATION_NORMAL;
+                try (InputStream in = getContentResolver().openInputStream(uri)) {
+                    if (in != null) orientation = new ExifInterface(in).getAttributeInt(
+                        ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL);
+                } catch (Exception ignored) {}
+                float rotation = orientation == ExifInterface.ORIENTATION_ROTATE_90 ? 90f
+                    : orientation == ExifInterface.ORIENTATION_ROTATE_180 ? 180f
+                    : orientation == ExifInterface.ORIENTATION_ROTATE_270 ? 270f : 0f;
+                if (rotation != 0f) {
+                    Matrix matrix = new Matrix();
+                    matrix.postRotate(rotation);
+                    Bitmap rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
+                    if (rotated != bitmap) {
+                        bitmap.recycle();
+                        bitmap = rotated;
+                    }
+                }
+
+                File root = new File(getFilesDir(), "note-tesseract");
+                File tessdata = new File(root, "tessdata");
+                if (!tessdata.exists() && !tessdata.mkdirs()) throw new IllegalStateException("OCR storage unavailable");
+                File model = new File(tessdata, "ara.traineddata");
+                if (!model.exists() || model.length() < 500000L) {
+                    try (InputStream in = getAssets().open("tessdata/ara.traineddata");
+                         FileOutputStream out = new FileOutputStream(model)) {
+                        byte[] buffer = new byte[32768];
+                        int count;
+                        while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+                        out.flush();
+                    }
+                }
+                tess = new TessBaseAPI();
+                if (!tess.init(root.getAbsolutePath(), "ara")) throw new IllegalStateException("Arabic OCR model could not initialize");
+                tess.setImage(bitmap);
+                recognized = tess.getUTF8Text();
+                confidence = tess.meanConfidence();
+                success = recognized != null && !recognized.trim().isEmpty();
+            } catch (Exception ignored) {
+                success = false;
+            } finally {
+                if (tess != null) tess.recycle();
+                if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
+                final String resultText = recognized == null ? "" : recognized;
+                final int resultConfidence = confidence;
+                final boolean resultSuccess = success;
+                runOnUiThread(() -> {
+                    if (resultSuccess) {
+                        runJs("window.onSubscriberOcrResult && window.onSubscriberOcrResult(" +
+                            org.json.JSONObject.quote(resultText) + "," + resultConfidence + ")");
+                    } else {
+                        runJs("window.onSubscriberOcrError && window.onSubscriberOcrError()");
+                    }
+                });
+                if ("content".equals(uri.getScheme()) && pendingSubscriberCameraUri != null &&
+                    pendingSubscriberCameraUri.equals(uri)) clearPendingSubscriberCamera();
+            }
+        }, "NoteSubscriberOCR").start();
+    }
+
+    private void clearPendingSubscriberCamera() {
+        if (pendingSubscriberCameraFile != null && pendingSubscriberCameraFile.exists()) {
+            pendingSubscriberCameraFile.delete();
+        }
+        pendingSubscriberCameraFile = null;
+        pendingSubscriberCameraUri = null;
+    }
+
     private SecretKey getOrCreateDataKey() throws Exception {
         KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
         keyStore.load(null);
@@ -687,6 +840,25 @@ public class MainActivity extends FragmentActivity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent result) {
         super.onActivityResult(requestCode, resultCode, result);
+        if (requestCode == REQ_SUBSCRIBER_SCAN) {
+            pickerInProgress = false;
+            Uri selected = result == null ? null : result.getData();
+            if (resultCode == RESULT_OK && selected != null) recognizeSubscriberImage(selected);
+            else runJs("window.onSubscriberOcrError && window.onSubscriberOcrError()");
+            return;
+        }
+        if (requestCode == REQ_SUBSCRIBER_CAMERA) {
+            pickerInProgress = false;
+            Uri captured = pendingSubscriberCameraUri;
+            if (resultCode == RESULT_OK && captured != null && pendingSubscriberCameraFile != null &&
+                pendingSubscriberCameraFile.exists() && pendingSubscriberCameraFile.length() > 0) {
+                recognizeSubscriberImage(captured);
+            } else {
+                clearPendingSubscriberCamera();
+                runJs("window.onSubscriberOcrError && window.onSubscriberOcrError()");
+            }
+            return;
+        }
         if (requestCode == REQ_DICTATION) {
             pickerInProgress = false;
             String spoken = null;
