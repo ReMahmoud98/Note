@@ -47,10 +47,11 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Validate application JavaScript syntax and UI tests
-        run: |
-          node --check app/src/main/assets/app.js
-          node scripts/test-ui.mjs
+      - name: Check application JavaScript syntax
+        run: node --check app/src/main/assets/app.js
+
+      - name: Run UI, data, backup, and OCR tests
+        run: node scripts/test-ui.mjs
 
       - name: Run Android unit tests
         run: gradle --no-daemon :app:testDebugUnitTest
