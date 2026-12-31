@@ -42,6 +42,12 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Restore persistent Android debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: note-stable-debug-signing-v1
+
       - name: Validate application JavaScript syntax and UI tests
         run: |
           node --check app/src/main/assets/app.js
@@ -59,7 +65,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Note-debug-apk
+          name: Note-1.2.0-android-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
