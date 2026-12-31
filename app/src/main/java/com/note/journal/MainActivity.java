@@ -40,6 +40,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Calendar;
 import java.security.SecureRandom;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
@@ -310,13 +311,14 @@ public class MainActivity extends FragmentActivity {
             }
         }
 
-        @JavascriptInterface public boolean scheduleReminder(String id, String title, String message, long atMillis) {
+        @JavascriptInterface public boolean scheduleReminder(String id, String title, String message, long atMillis, String repeat) {
             if (id == null || atMillis <= System.currentTimeMillis()) return false;
             try {
                 Intent intent = new Intent(MainActivity.this, ReminderReceiver.class);
                 intent.putExtra("title", title == null ? "Note" : title);
                 intent.putExtra("message", message == null ? "" : message);
                 intent.putExtra("id", id);
+                intent.putExtra("repeat", validRepeat(repeat));
                 int requestCode = id.hashCode();
                 PendingIntent pending = PendingIntent.getBroadcast(
                     MainActivity.this, requestCode, intent,
@@ -327,7 +329,7 @@ public class MainActivity extends FragmentActivity {
                 String savedTitle = Base64.encodeToString((title == null ? "Note" : title).getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP | Base64.URL_SAFE);
                 String savedMessage = Base64.encodeToString((message == null ? "" : message).getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP | Base64.URL_SAFE);
                 getSharedPreferences("note_reminders", MODE_PRIVATE).edit()
-                    .putString(id, atMillis + "|" + savedTitle + "|" + savedMessage).apply();
+                    .putString(id, atMillis + "|" + savedTitle + "|" + savedMessage + "|" + validRepeat(repeat)).apply();
                 return true;
             } catch (Exception e) { return false; }
         }
@@ -361,6 +363,11 @@ public class MainActivity extends FragmentActivity {
         @JavascriptInterface public void stopRecording() {
             runOnUiThread(() -> finishRecorder());
         }
+    }
+
+    private String validRepeat(String repeat) {
+        return "daily".equals(repeat) || "weekly".equals(repeat) || "monthly".equals(repeat)
+            ? repeat : "none";
     }
 
     private byte[] derivePin(String pin, byte[] salt) throws Exception {
