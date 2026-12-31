@@ -372,6 +372,7 @@ async function backup(){
  }catch(err){alert(t('error'))}
 }
 window.autoLock=()=>{if(window.NoteDevice&&NoteDevice.hasPin&&NoteDevice.hasPin()){unlocked=false;view='home';render()}};
+window.activityResumed=()=>{if(unlocked&&window.NoteDevice&&NoteDevice.setSecureScreen)NoteDevice.setSecureScreen(false)};
 window.handleBack=()=>{if(!unlocked)return true;if(recording){stopAudio();return true}if(document.getElementById('backupPasswordModal')){cancelBackupPassword();return true}if(document.getElementById('noteUnlockModal')){cancelNoteUnlock();return true}if(document.getElementById('drawingModal')){closeDrawing();return true}if(document.getElementById('newMenu')){closeNewMenu();return true}if(view==='image'){view='edit';render();return true}if(view!=='home'){view='home';render();return true}return false};
 initStore();
 </script></body></html>
