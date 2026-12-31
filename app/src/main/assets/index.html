@@ -125,9 +125,9 @@ function storageRecoveryScreen(){
  };
 }
 function lockScreen(){let bio=window.NoteDevice&&NoteDevice.hasPin&&NoteDevice.hasPin();app.innerHTML='<section class="lock"><div class="lock-mark">✦</div><h1>'+t('app')+'</h1><p>'+t('pinEnter')+'</p><input id="unlockPin" type="password" inputmode="numeric" maxlength="12" autocomplete="off"><p id="lockError" class="danger"></p><button class="primary" onclick="unlockApp()">'+(data.lang==='ar'?'فتح التطبيق':'Unlock')+'</button>'+(bio?'<p><button onclick="startBiometric()">'+t('biometric')+'</button></p>':'')+'</section>';document.getElementById('unlockPin').focus();document.getElementById('unlockPin').onkeydown=e=>{if(e.key==='Enter')unlockApp()}}
-function unlockApp(){let p=document.getElementById('unlockPin').value;if(window.NoteDevice&&NoteDevice.verifyPin&&NoteDevice.verifyPin(p)){unlocked=true;tryOpenPendingReminder();if(!window.pendingReminderNoteId&&!window.pendingSharedText)render()}else document.getElementById('lockError').textContent=t('pinWrong')}
+function unlockApp(){let p=document.getElementById('unlockPin').value;if(window.NoteDevice&&NoteDevice.verifyPin&&NoteDevice.verifyPin(p)){unlocked=true;if(NoteDevice.setSecureScreen)NoteDevice.setSecureScreen(false);tryOpenPendingReminder();if(!window.pendingReminderNoteId&&!window.pendingSharedText&&!window.pendingSharedImages?.length&&!window.pendingNewNote)render()}else document.getElementById('lockError').textContent=t('pinWrong')}
 function startBiometric(){if(window.NoteDevice&&NoteDevice.biometricUnlock)NoteDevice.biometricUnlock()}
-window.onBiometricResult=function(ok){if(ok){unlocked=true;tryOpenPendingReminder();if(!window.pendingReminderNoteId&&!window.pendingSharedText)render()}else{let e=document.getElementById('lockError');if(e)e.textContent=t('biometricUnavailable')}};
+window.onBiometricResult=function(ok){if(ok){unlocked=true;if(window.NoteDevice&&NoteDevice.setSecureScreen)NoteDevice.setSecureScreen(false);tryOpenPendingReminder();if(!window.pendingReminderNoteId&&!window.pendingSharedText&&!window.pendingSharedImages?.length&&!window.pendingNewNote)render()}else{let e=document.getElementById('lockError');if(e)e.textContent=t('biometricUnavailable')}};
 function dateKey(value){if(!value)return '';let d=new Date(value);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function openCalendarDay(key){filter='day:'+key;view='home';render()}
 function moveCalendarMonth(delta){calCursor=new Date(calCursor.getFullYear(),calCursor.getMonth()+delta,1);calendar()}
@@ -267,9 +267,9 @@ let l=document.getElementById('lang');l.value=data.lang;l.onchange=e=>{data.lang
 document.getElementById('file').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{await restoreBackupFromFile(f,false)}finally{e.target.value=''}}
 }
 function verifyCurrentPin(){if(!window.NoteDevice||!NoteDevice.hasPin||!NoteDevice.hasPin())return true;let current=document.getElementById('currentPin')?.value||'';if(!NoteDevice.verifyPin(current)){alert(t('pinWrong'));return false}return true}
-function setPin(){let p=document.getElementById('pinValue').value,confirmValue=document.getElementById('pinConfirm').value;if(!verifyCurrentPin())return;if(!/^\d{4,12}$/.test(p)){alert(t('pinHint'));return}if(p!==confirmValue){alert(t('confirmPin'));return}if(!window.NoteDevice||!NoteDevice.setPin||!NoteDevice.setPin(p)){alert(t('error'));return}alert(t('pinOk'));unlocked=true;render()}
+function setPin(){let p=document.getElementById('pinValue').value,confirmValue=document.getElementById('pinConfirm').value;if(!verifyCurrentPin())return;if(!/^\d{4,12}$/.test(p)){alert(t('pinHint'));return}if(p!==confirmValue){alert(t('confirmPin'));return}if(!window.NoteDevice||!NoteDevice.setPin||!NoteDevice.setPin(p)){alert(t('error'));return}alert(t('pinOk'));unlocked=true;if(NoteDevice.setSecureScreen)NoteDevice.setSecureScreen(false);render()}
 function removePin(){if(!verifyCurrentPin())return;if(window.NoteDevice&&NoteDevice.clearPin&&NoteDevice.clearPin()){data.notes.forEach(n=>n.locked=false);persist();alert(t('pinOff'));unlocked=true;render()}}
-function lockNow(){if(window.NoteDevice&&NoteDevice.hasPin&&NoteDevice.hasPin()){unlocked=false;view='home';render()}else alert(t('pinHint'))}
+function lockNow(){if(window.NoteDevice&&NoteDevice.hasPin&&NoteDevice.hasPin()){if(NoteDevice.setSecureScreen)NoteDevice.setSecureScreen(true);unlocked=false;view='home';render()}else alert(t('pinHint'))}
 window.onExportSaved=function(ok){alert(ok?(data.lang==='ar'?'تم حفظ الملف':'File saved'):t('error'))};
 function csvCell(value){let text=String(value??'');if(/^[=+\\-@]/.test(text))text="'"+text;return '"'+text.replace(/"/g,'""')+'"'}
 function exportTasksCsv(){
@@ -377,7 +377,7 @@ async function backup(){
   else if(window.NoteDevice&&NoteDevice.share)NoteDevice.share(payload)
  }catch(err){alert(t('error'))}
 }
-window.autoLock=()=>{if(window.NoteDevice&&NoteDevice.hasPin&&NoteDevice.hasPin()){unlocked=false;view='home';render()}};
+window.autoLock=()=>{if(window.NoteDevice&&NoteDevice.hasPin&&NoteDevice.hasPin()){if(NoteDevice.setSecureScreen)NoteDevice.setSecureScreen(true);unlocked=false;view='home';render()}};
 window.activityResumed=()=>{if(unlocked&&window.NoteDevice&&NoteDevice.setSecureScreen)NoteDevice.setSecureScreen(false)};
 window.handleBack=()=>{if(!unlocked)return true;if(recording){stopAudio();return true}if(document.getElementById('backupPasswordModal')){cancelBackupPassword();return true}if(document.getElementById('noteUnlockModal')){cancelNoteUnlock();return true}if(document.getElementById('drawingModal')){closeDrawing();return true}if(document.getElementById('newMenu')){closeNewMenu();return true}if(view==='image'){view='edit';render();return true}if(view!=='home'){view='home';render();return true}return false};
 initStore();
