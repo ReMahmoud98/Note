@@ -5,6 +5,7 @@ An offline-first Android productivity notebook with Arabic and English interface
 ## Features in this version
 - Arabic RTL and English LTR with live language switching.
 - Monthly calendar with day-based note and reminder filtering.
+- Optional daily, weekly, and monthly repeating reminders, restored across device restarts.
 - Notes, daily journal entries, and task lists.
 - Starter templates for blank notes, daily journals, meetings, study notes, ideas, and tasks.
 - Automatic local saving in IndexedDB, plus migration from the earlier localStorage store, served from a secure local HTTPS origin via WebViewAssetLoader.
@@ -35,6 +36,7 @@ An offline-first Android productivity notebook with Arabic and English interface
 - Android Studio with Android SDK 35.
 - JDK 17.
 - Android Gradle Plugin 8.7.3 and Gradle 8.9.
+- AndroidX WebKit asset loading keeps the offline UI on a stable local HTTPS origin.
 - Network access on first Gradle sync to resolve AndroidX Biometric.
 
 Open the repository in Android Studio and sync the Gradle project. The APK has intentionally not been built and tests have not been run; both require the owner's approval.
