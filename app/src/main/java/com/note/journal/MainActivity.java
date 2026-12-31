@@ -738,18 +738,22 @@ public class MainActivity extends FragmentActivity {
                 File root = new File(getFilesDir(), "note-tesseract");
                 File tessdata = new File(root, "tessdata");
                 if (!tessdata.exists() && !tessdata.mkdirs()) throw new IllegalStateException("OCR storage unavailable");
-                File model = new File(tessdata, "ara.traineddata");
-                if (!model.exists() || model.length() < 500000L) {
-                    try (InputStream in = getAssets().open("tessdata/ara.traineddata");
-                         FileOutputStream out = new FileOutputStream(model)) {
-                        byte[] buffer = new byte[32768];
-                        int count;
-                        while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
-                        out.flush();
+                for (String modelCode : new String[]{"ara", "eng"}) {
+                    File model = new File(tessdata, modelCode + ".traineddata");
+                    if (!model.exists() || model.length() < 500000L) {
+                        try (InputStream in = getAssets().open("tessdata/" + modelCode + ".traineddata");
+                             FileOutputStream out = new FileOutputStream(model)) {
+                            byte[] buffer = new byte[32768];
+                            int count;
+                            while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+                            out.flush();
+                        }
                     }
                 }
                 tess = new TessBaseAPI();
-                if (!tess.init(root.getAbsolutePath(), "ara")) throw new IllegalStateException("Arabic OCR model could not initialize");
+                if (!tess.init(root.getAbsolutePath(), "ara+eng")) {
+                    throw new IllegalStateException("Arabic/English OCR models could not initialize");
+                }
                 // Use page layout analysis and keep word bounding boxes/confidence.
                 // The app groups these words back into the printed ledger's table cells.
                 tess.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO);
