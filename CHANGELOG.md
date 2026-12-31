@@ -2,6 +2,13 @@
 
 ## 0.1.0 — Initial development milestone
 
+### Readiness fixes
+- Fixed a malformed CSV safety expression that prevented the UI script from parsing.
+- Added durable IndexedDB completion handling for backup restoration.
+- Preserved the original day for monthly reminders across short months and reboot.
+- Re-schedule saved reminders after notification permission is enabled.
+- Improved Android file-picker cancellation and single-activity handling for reminder/share intents.
+
 ### Notes and organization
 - Arabic and English interface with RTL/LTR layouts.
 - Notes, journals, task lists, templates, category tags, pinned notes, favorites, archive and trash.
