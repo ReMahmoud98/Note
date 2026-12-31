@@ -7,6 +7,7 @@ An offline-first Android productivity notebook with Arabic and English interface
 - Monthly calendar with day-based note and reminder filtering.
 - Optional daily, weekly, and monthly repeating reminders, restored across device restarts.
 - Reminder notifications open the corresponding note directly after unlocking, when app lock is enabled.
+- Reminder permissions are checked before scheduling; recurring alarms keep their next date synchronized with the app.
 - Notes, daily journal entries, and task lists.
 - Starter templates for blank notes, daily journals, meetings, study notes, ideas, and tasks.
 - Automatic local saving in IndexedDB, plus migration from the earlier localStorage store, served from a secure local HTTPS origin via WebViewAssetLoader.
@@ -21,7 +22,8 @@ An offline-first Android productivity notebook with Arabic and English interface
 - Arabic/English speech-to-text input through the device's speech recognizer.
 - A touch drawing pad that saves sketches as note attachments.
 - Android print flow for printing or saving a note as PDF.
-- Share notes and export plain-text files.
+- Share notes, export individual plain-text files, and export the full notebook as a single text file.
+- Print one note or the complete notebook to PDF using Android's print service.
 - Save and import JSON backup files through Android's document picker.
 - Optional app PIN with salted PBKDF2-HMAC-SHA256 verification, confirmation, current-PIN checks when changing/removing, attempt delays, and automatic lock on backgrounding.
 - Optional biometric or Android device-credential unlock when supported.
