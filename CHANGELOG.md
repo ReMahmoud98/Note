@@ -3,7 +3,8 @@
 ## 1.1.0 — UI, reliability and verification
 
 - Redesigned the mobile home screen and introduced a unified side drawer with active navigation states.
-- Improved responsive spacing, cards, buttons, inputs, theme colors, and native system-bar colors.
+- Improved responsive spacing, cards, buttons, inputs, theme colors, launcher artwork, home-screen widget, and native system-bar colors.
+- Split the WebView UI into dedicated HTML, CSS, and JavaScript assets for cleaner maintenance and direct syntax testing.
 - Added a restrictive offline Content Security Policy, enabled Android WebView Safe Browsing, disabled WebView debugging, and explicitly disabled cleartext network traffic.
 - Centralized daily, weekly, and monthly reminder recurrence rules and added Java unit tests for date handling, month-end dates, and leap years.
 - Added Node tests for data normalization, duplicate-ID handling, subscriber amount validation, CSV formula protection, and encrypted backup round trips.
