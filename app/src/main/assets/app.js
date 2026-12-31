@@ -371,7 +371,7 @@ function deleteSubscriber(id){if(!confirm(t('deleteSubscriberAsk')))return;data.
 function setSubscriberFilter(value){subscriberFilter=value;subscribers()}
 function dialSubscriber(id){
  const record=data.subscribers.find(x=>x.id===id);if(!record||!record.phone)return;
- if(window.NoteDevice&&NoteDevice.dialNumber)NoteDevice.dialNumber(westernDigits(record.phone).replace(/[^0-9+*#]/g,''));
+ if(window.NoteDevice&&NoteDevice.dialNumber)NoteDevice.dialNumber(normalizeSubscriberPhone(record.phone).replace(/[^0-9+*#]/g,''));
 }
 function captureSubscriberScan(){
  if(window.NoteDevice&&NoteDevice.captureSubscriberScan)NoteDevice.captureSubscriberScan();
@@ -386,6 +386,12 @@ function westernDigits(value){
  return String(value||'').replace(/[٠-٩۰-۹]/g,ch=>{
   let i=arabic.indexOf(ch);return String(i>=0?i:persian.indexOf(ch))
  })
+}
+function normalizeSubscriberPhone(value){
+ let digits=westernDigits(value).replace(/\D/g,'');
+ if(digits.length===12&&digits.startsWith('970'))digits=digits.slice(3);
+ if(digits.length===9&&/^5[69]\d{7}$/.test(digits))digits='0'+digits;
+ return digits;
 }
 function parseSubscriberOcrText(raw){
  const source=String(raw||'');
@@ -449,8 +455,7 @@ function parseSubscriberOcrText(raw){
      const nameWords=getCell(row,'fullName').filter(w=>w.conf>=62&&/[\u0600-\u06ff]/.test(w.text)&&/[\u0600-\u06ffA-Za-z]/.test(w.text));
      const fullName=nameWords.sort((a,b)=>b.cx-a.cx).map(w=>w.text.replace(/[^\u0600-\u06ffA-Za-z'()-]/g,'')).filter(Boolean).join(' ').replace(/\s+/g,' ').trim();
      const phoneText=westernDigits(textCell(getCell(row,'phone'),48,false)),digits=phoneText.replace(/\D/g,'');
-     const phoneMatch=digits.match(/(?:970)?0?5[69]\d{7}/);let phone=phoneMatch?phoneMatch[0]:'';
-     if(phone.startsWith('970'))phone=phone.slice(3);
+     const phoneMatch=digits.match(/(?:970)?0?5[69]\d{7}/);let phone=phoneMatch?normalizeSubscriberPhone(phoneMatch[0]):'';
      const addressWords=getCell(row,'address').filter(w=>w.conf>=58);
      let address=textCell(addressWords,58,true).replace(/[^\u0600-\u06ffa-z0-9\s.-]/gi,' ').replace(/\s+/g,' ').trim();
      if(address.length>80||/^[\d.,-]+$/.test(address))address='';
@@ -469,7 +474,7 @@ function parseSubscriberOcrText(raw){
  const lines=source.replace(/\r/g,'\n').split(/\n+/).map(x=>x.trim()).filter(x=>x.length>=2).slice(0,300);
  return lines.map(line=>{
   const normalized=westernDigits(line).replace(/[|¦]/g,' '),phonePattern=/(?:\+?970[\s-]?)?0?5[69][\s-]?\d{3}[\s-]?\d{4}/,phoneMatch=normalized.match(phonePattern);
-  const phone=phoneMatch?phoneMatch[0].replace(/[\s-]+/g,''):'',status=/مفصول|فصل|مقطوع|disconnected/i.test(normalized)?'disconnected':'active';
+  const phone=phoneMatch?normalizeSubscriberPhone(phoneMatch[0].replace(/[\s-]+/g,'')):'',status=/مفصول|فصل|مقطوع|disconnected/i.test(normalized)?'disconnected':'active';
   const columns=normalized.split(/\t+|\s{2,}/).map(x=>x.trim()).filter(Boolean),values=[];let fullName='',address='';
   if(columns.length>1){
    const textColumns=columns.filter(column=>{
@@ -502,7 +507,7 @@ function addSubscriberOcrCandidates(){
  for(let i=0;i<subscriberOcrCandidates.length;i++){
   const check=document.getElementById('ocrInclude'+i);if(!check||!check.checked)continue;
   const fullName=document.getElementById('ocrName'+i).value.trim();
-  const phone=document.getElementById('ocrPhone'+i).value.trim();
+  const phone=normalizeSubscriberPhone(document.getElementById('ocrPhone'+i).value.trim());
   const address=document.getElementById('ocrAddress'+i).value.trim();
   const amount=Number(document.getElementById('ocrAmount'+i).value||0);
   const accumulated=Number(document.getElementById('ocrAccumulated'+i).value||0);
@@ -513,10 +518,10 @@ function addSubscriberOcrCandidates(){
   selected.push({fullName,phone,address,amount:Math.round(amount*100)/100,accumulated:Math.round(accumulated*100)/100,required,status})
  }
  if(!selected.length){closeSubscriberOcrReview();return}
- const existingPhones=new Set(data.subscribers.map(c=>westernDigits(c.phone).replace(/\D/g,'')).filter(Boolean));
+ const existingPhones=new Set(data.subscribers.map(c=>normalizeSubscriberPhone(c.phone)).filter(Boolean));
  let added=0,duplicates=0,now=Date.now();
  selected.forEach(c=>{
-  const normalizedPhone=westernDigits(c.phone).replace(/\D/g,'');
+  const normalizedPhone=normalizeSubscriberPhone(c.phone);
   if(normalizedPhone&&existingPhones.has(normalizedPhone)){duplicates++;return}
   if(normalizedPhone)existingPhones.add(normalizedPhone);
   data.subscribers.unshift({id:makeId(),...c,required:'',notes:'',created:now,updated:now});added++
