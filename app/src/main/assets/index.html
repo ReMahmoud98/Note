@@ -277,7 +277,7 @@ function setPin(){let p=document.getElementById('pinValue').value,confirmValue=d
 function removePin(){if(!verifyCurrentPin())return;if(window.NoteDevice&&NoteDevice.clearPin&&NoteDevice.clearPin()){data.notes.forEach(n=>n.locked=false);persist();alert(t('pinOff'));unlocked=true;render()}}
 function lockNow(){if(window.NoteDevice&&NoteDevice.hasPin&&NoteDevice.hasPin()){if(NoteDevice.setSecureScreen)NoteDevice.setSecureScreen(true);unlocked=false;view='home';render()}else alert(t('pinHint'))}
 window.onExportSaved=function(ok){alert(ok?(data.lang==='ar'?'تم حفظ الملف':'File saved'):t('error'))};
-function csvCell(value){let text=String(value??'');if(/^[=+\\-@]/.test(text))text="'"+text;return '"'+text.replace(/"/g,'""')+'"'}
+function csvCell(value){let text=String(value??'');if(text.startsWith('=')||text.startsWith('+')||text.startsWith('-')||text.startsWith('@'))text="'"+text;return '"'+text.replace(/"/g,'""')+'"'}
 function exportTasksCsv(){
  const headers=data.lang==='ar'?['قائمة المهام','التصنيف','المهمة','مكتملة','الأولوية','موعد التذكير']:['Task list','Category','Task','Completed','Priority','Reminder'];
  const rows=[headers];
