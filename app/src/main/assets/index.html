@@ -6,6 +6,27 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-app
 </style></head><body><main id="app"></main><script>
 const app=document.getElementById('app');
 const defaults={version:2,lang:'ar',dark:false,fontSize:16,accent:'#176c5a',sort:'new',notes:[]};
+let storageDb=null;
+function normalizeData(source){
+ let d=Object.assign({},defaults,source&&typeof source==='object'?source:{});
+ d.lang=d.lang==='en'?'en':'ar';d.dark=!!d.dark;
+ d.fontSize=[14,15,16,17,18,19,20].includes(Number(d.fontSize))?Number(d.fontSize):16;
+ d.accent=/^#[0-9a-f]{6}$/i.test(d.accent||'')?d.accent:defaults.accent;
+ d.sort=['new','old','az'].includes(d.sort)?d.sort:'new';d.version=2;
+ d.notes=(Array.isArray(d.notes)?d.notes:[]).filter(n=>n&&typeof n==='object').map(n=>{
+  let item=Object.assign({id:'',title:'',body:'',tag:'',type:'notes',tasks:[],images:[],audio:[],fav:false,pin:false,archived:false,deleted:false,priority:'normal',updated:Date.now(),reminder:0,color:''},n);
+  item.id=typeof item.id==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(item.id)?item.id:Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+  item.title=typeof item.title==='string'?item.title:'';item.body=typeof item.body==='string'?item.body:'';item.tag=typeof item.tag==='string'?item.tag:'';
+  item.type=['notes','journal','tasks'].includes(item.type)?item.type:'notes';item.priority=['low','normal','high'].includes(item.priority)?item.priority:'normal';
+  item.tasks=(Array.isArray(item.tasks)?item.tasks:[]).filter(x=>x&&typeof x.text==='string').map(x=>({text:x.text,done:!!x.done}));
+  item.images=(Array.isArray(item.images)?item.images:[]).filter(x=>typeof x==='string'&&/^data:image\/(?:jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(x));
+  item.audio=(Array.isArray(item.audio)?item.audio:[]).filter(x=>typeof x==='string'&&/^data:audio\/(?:mp4|mpeg|ogg|wav);base64,[A-Za-z0-9+/=]+$/.test(x));
+  item.fav=!!item.fav;item.pin=!!item.pin;item.archived=!!item.archived;item.deleted=!!item.deleted;
+  item.updated=Number.isFinite(Number(item.updated))?Number(item.updated):Date.now();item.reminder=Number.isFinite(Number(item.reminder))?Number(item.reminder):0;
+  item.color=/^#[0-9a-f]{6}$/i.test(item.color||'')?item.color:'';return item;
+ });
+ return d;
+}
 let data;try{data=normalizeData(JSON.parse(localStorage.getItem('note.v1')||'{}'))}catch(e){data=normalizeData(defaults)}
 let view='home',filter='all',search='',draft=null,recording=false,unlocked=!(window.NoteDevice&&NoteDevice.hasPin&&NoteDevice.hasPin());
 const words={
