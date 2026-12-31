@@ -242,6 +242,13 @@ public class MainActivity extends FragmentActivity {
     }
 
     public class NoteBridge {
+        @JavascriptInterface public void setSecureScreen(boolean secure) {
+            runOnUiThread(() -> {
+                if (secure) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            });
+        }
+
         @JavascriptInterface public boolean resetDataKey() {
             try {
                 KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
@@ -710,7 +717,7 @@ public class MainActivity extends FragmentActivity {
 
     @Override protected void onResume() {
         super.onResume();
-        runJs("window.refreshReminders && window.refreshReminders()");
+        runJs("window.activityResumed && window.activityResumed(); window.refreshReminders && window.refreshReminders()");
     }
 
     @Override protected void onStop() {
