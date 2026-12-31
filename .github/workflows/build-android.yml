@@ -17,6 +17,11 @@ jobs:
     name: Validate and build debug APK
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    env:
+      NOTE_KEYSTORE_BASE64: ${{ secrets.NOTE_KEYSTORE_BASE64 }}
+      NOTE_KEYSTORE_PASSWORD: ${{ secrets.NOTE_KEYSTORE_PASSWORD }}
+      NOTE_KEY_ALIAS: ${{ secrets.NOTE_KEY_ALIAS }}
+      NOTE_KEY_PASSWORD: ${{ secrets.NOTE_KEY_PASSWORD }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -54,7 +59,7 @@ jobs:
         run: gradle --no-daemon :app:lintDebug
 
       - name: Prepare persistent release signing key
-        if: ${{ secrets.NOTE_KEYSTORE_BASE64 != '' && secrets.NOTE_KEYSTORE_PASSWORD != '' && secrets.NOTE_KEY_ALIAS != '' && secrets.NOTE_KEY_PASSWORD != '' }}
+        if: ${{ env.NOTE_KEYSTORE_BASE64 != '' && env.NOTE_KEYSTORE_PASSWORD != '' && env.NOTE_KEY_ALIAS != '' && env.NOTE_KEY_PASSWORD != '' }}
         env:
           NOTE_KEYSTORE_BASE64: ${{ secrets.NOTE_KEYSTORE_BASE64 }}
         run: |
