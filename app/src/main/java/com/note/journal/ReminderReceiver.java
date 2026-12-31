@@ -42,7 +42,7 @@ public class ReminderReceiver extends BroadcastReceiver {
             : new Notification.Builder(context);
         Notification notification = builder
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(title == null || title.isEmpty() ? "Note" : title)
+            .setContentTitle(title == null || title.isEmpty() ? context.getString(R.string.app_name) : title)
             .setContentText(message == null ? "" : message)
             .setStyle(new Notification.BigTextStyle().bigText(message == null ? "" : message))
             .setContentIntent(content)
