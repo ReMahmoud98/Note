@@ -243,8 +243,8 @@ public class MainActivity extends FragmentActivity {
         @JavascriptInterface public void requestNotifications() {
             if (Build.VERSION.SDK_INT >= 33 &&
                 checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                runOnUiThread(() -> requestPermissions(
-                    new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATIONS));
+                runOnUiThread(() -> { pickerInProgress = true; requestPermissions(
+                    new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATIONS); });
             }
         }
 
@@ -372,6 +372,7 @@ public class MainActivity extends FragmentActivity {
 
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_NOTIFICATIONS) { pickerInProgress = false; return; }
         if (requestCode == REQ_AUDIO) {
             pickerInProgress = false;
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) startRecorder();
