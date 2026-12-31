@@ -15,7 +15,6 @@ import android.media.MediaRecorder;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.provider.OpenableColumns;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
 import android.util.Base64;
@@ -32,11 +31,9 @@ import android.webkit.WebViewClient;
 import android.print.PrintDocumentAdapter;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
-import java.util.Arrays;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
 
@@ -51,6 +48,7 @@ public class MainActivity extends FragmentActivity {
     private MediaRecorder recorder;
     private File recordingFile;
     private boolean isRecording = false;
+    private boolean pickerInProgress = false;
     private ValueCallback<Uri[]> filePathCallback;
     private String pendingExportContent;
     private String pendingExportMime;
@@ -75,11 +73,13 @@ public class MainActivity extends FragmentActivity {
                     FileChooserParams params) {
                 if (filePathCallback != null) filePathCallback.onReceiveValue(null);
                 filePathCallback = callback;
+                pickerInProgress = true;
                 try {
                     startActivityForResult(params.createIntent(), REQ_FILE);
                     return true;
                 } catch (Exception e) {
                     filePathCallback = null;
+                    pickerInProgress = false;
                     return false;
                 }
             }
@@ -118,7 +118,9 @@ public class MainActivity extends FragmentActivity {
                 Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
                 intent.setType("image/*");
-                startActivityForResult(intent, REQ_IMAGE);
+                pickerInProgress = true;
+                try { startActivityForResult(intent, REQ_IMAGE); }
+                catch (Exception e) { pickerInProgress = false; runJs("window.onImageError && window.onImageError()"); }
             });
         }
 
@@ -227,13 +229,14 @@ public class MainActivity extends FragmentActivity {
         @JavascriptInterface public void saveTextFile(String name, String mime, String content) {
             runOnUiThread(() -> {
                 pendingExportContent = content == null ? "" : content;
+                pickerInProgress = true;
                 pendingExportMime = mime == null ? "text/plain" : mime;
                 Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
                 intent.setType(pendingExportMime);
                 intent.putExtra(Intent.EXTRA_TITLE, name == null ? "Note-export.txt" : name);
                 try { startActivityForResult(intent, REQ_EXPORT); }
-                catch (Exception e) { pendingExportContent = null; pendingExportMime = null; runJs("window.onExportSaved && window.onExportSaved(false)"); }
+                catch (Exception e) { pickerInProgress = false; pendingExportContent = null; pendingExportMime = null; runJs("window.onExportSaved && window.onExportSaved(false)"); }
             });
         }
 
@@ -285,6 +288,7 @@ public class MainActivity extends FragmentActivity {
             runOnUiThread(() -> {
                 if (isRecording) return;
                 if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                    pickerInProgress = true;
                     requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_AUDIO);
                     return;
                 }
@@ -369,6 +373,7 @@ public class MainActivity extends FragmentActivity {
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == REQ_AUDIO) {
+            pickerInProgress = false;
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) startRecorder();
             else runJs("window.onAudioError && window.onAudioError()");
         }
@@ -377,6 +382,7 @@ public class MainActivity extends FragmentActivity {
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent result) {
         super.onActivityResult(requestCode, resultCode, result);
         if (requestCode == REQ_EXPORT) {
+            pickerInProgress = false;
             boolean saved = false;
             Uri uri = result == null ? null : result.getData();
             if (resultCode == RESULT_OK && uri != null && pendingExportContent != null) {
@@ -394,6 +400,7 @@ public class MainActivity extends FragmentActivity {
             return;
         }
         if (requestCode == REQ_FILE) {
+            pickerInProgress = false;
             if (filePathCallback != null) {
                 Uri[] selected = WebChromeClient.FileChooserParams.parseResult(resultCode, result);
                 filePathCallback.onReceiveValue(selected);
@@ -401,6 +408,7 @@ public class MainActivity extends FragmentActivity {
             }
             return;
         }
+        if (requestCode == REQ_IMAGE) pickerInProgress = false;
         if (requestCode != REQ_IMAGE || resultCode != RESULT_OK || result == null || result.getData() == null) return;
         try {
             Uri uri = result.getData();
@@ -426,6 +434,14 @@ public class MainActivity extends FragmentActivity {
         } catch (Exception e) {
             runJs("window.onImageError && window.onImageError()");
         }
+    }
+
+    @Override protected void onStop() {
+        if (isRecording) finishRecorder();
+        if (!pickerInProgress && web != null) {
+            runJs("window.autoLock && window.autoLock()");
+        }
+        super.onStop();
     }
 
     @Override public void onBackPressed() {
