@@ -492,6 +492,22 @@ public class MainActivity extends FragmentActivity {
             } catch (Exception e) { return false; }
         }
 
+        @JavascriptInterface public void cancelAllReminders() {
+            SharedPreferences prefs = getSharedPreferences("note_reminders", MODE_PRIVATE);
+            AlarmManager alarms = (AlarmManager) getSystemService(ALARM_SERVICE);
+            for (String id : prefs.getAll().keySet()) {
+                Intent intent = new Intent(MainActivity.this, ReminderReceiver.class);
+                PendingIntent pending = PendingIntent.getBroadcast(
+                    MainActivity.this, id.hashCode(), intent,
+                    PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
+                if (pending != null) {
+                    if (alarms != null) alarms.cancel(pending);
+                    pending.cancel();
+                }
+            }
+            prefs.edit().clear().apply();
+        }
+
         @JavascriptInterface public long getReminderTime(String id) {
             if (id == null) return 0L;
             String stored = getSharedPreferences("note_reminders", MODE_PRIVATE).getString(id, null);
