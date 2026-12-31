@@ -1,7 +1,6 @@
 package com.note.journal;
 
 import android.Manifest;
-import android.app.Activity;
 import android.app.AlarmManager;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -23,6 +22,7 @@ import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.ValueCallback;
+import androidx.fragment.app.FragmentActivity;
 import androidx.biometric.BiometricManager;
 import androidx.biometric.BiometricPrompt;
 import androidx.core.content.ContextCompat;
@@ -40,7 +40,7 @@ import java.util.Arrays;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
 
-public class MainActivity extends Activity {
+public class MainActivity extends FragmentActivity {
     private static final int REQ_IMAGE = 4101;
     private static final int REQ_AUDIO = 4102;
     private static final int REQ_NOTIFICATIONS = 4103;
