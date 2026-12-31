@@ -156,7 +156,7 @@ public class MainActivity extends FragmentActivity {
     private void processSharedImages(java.util.List<Uri> uris) {
         new Thread(() -> {
             ArrayList<String> encodedImages = new ArrayList<>();
-            int count = Math.min(uris.size(), 8);
+            int count = Math.min(uris.size(), 5);
             for (int i = 0; i < count; i++) {
                 String encoded = readImageData(uris.get(i));
                 if (encoded != null) encodedImages.add(encoded);
@@ -190,11 +190,11 @@ public class MainActivity extends FragmentActivity {
             if (bitmap == null) return null;
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             bitmap.compress(Bitmap.CompressFormat.JPEG, 82, out);
-            if (out.size() > 5 * 1024 * 1024) {
+            if (out.size() > 3 * 1024 * 1024) {
                 out.reset();
-                bitmap.compress(Bitmap.CompressFormat.JPEG, 68, out);
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 65, out);
             }
-            if (out.size() > 5 * 1024 * 1024) return null;
+            if (out.size() > 3 * 1024 * 1024) return null;
             return "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
         } catch (Exception e) {
             return null;
