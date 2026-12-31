@@ -73,6 +73,7 @@ public class MainActivity extends FragmentActivity {
     private String pendingExportMime;
     private String pendingReminderNoteId;
     private String pendingSharedText;
+    private boolean pendingNewNote;
     private final ArrayList<String> pendingSharedImages = new ArrayList<>();
 
     @Override public void onCreate(Bundle state) {
@@ -140,6 +141,7 @@ public class MainActivity extends FragmentActivity {
         pendingReminderNoteId = intent.getStringExtra("note_id");
         String action = intent.getAction();
         String mime = intent.getType();
+        if ("com.note.journal.NEW_NOTE".equals(action)) pendingNewNote = true;
         if (Intent.ACTION_SEND.equals(action)) {
             CharSequence shared = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
             if (shared != null) pendingSharedText = shared.toString();
@@ -227,6 +229,10 @@ public class MainActivity extends FragmentActivity {
             pendingSharedImages.clear();
             runJs("if(window.receiveSharedImages){window.receiveSharedImages(" +
                 array.toString() + ")}else{window.pendingSharedImages=" + array.toString() + "}");
+        }
+        if (pendingNewNote) {
+            pendingNewNote = false;
+            runJs("if(window.receiveNewNote){window.receiveNewNote()}else{window.pendingNewNote=true}");
         }
     }
 
