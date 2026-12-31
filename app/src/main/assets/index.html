@@ -187,12 +187,14 @@ function attachSharedImages(images){
  draft.images=(draft.images||[]).concat(valid).slice(0,10);window.lastIncomingShareAt=0;save();render()
 }
 window.receiveSharedImages=function(images){if(!Array.isArray(images)||!images.length)return;if(!storageReady||storageFailure||!unlocked){window.pendingSharedImages=(window.pendingSharedImages||[]).concat(images).slice(0,10);if(storageReady)render();return}attachSharedImages(images)};
+window.receiveNewNote=function(){if(!storageReady||storageFailure||!unlocked){window.pendingNewNote=true;if(storageReady)render();return}createNote('blank')};
 function receiveSharedText(text){if(!text)return;if(!storageReady||storageFailure||!unlocked){window.pendingSharedText=String(text);if(storageFailure)render();else if(storageReady)render();return}createSharedNote(text)}
 function tryOpenPendingReminder(){
  if(!storageReady||storageFailure||!unlocked)return;
  if(window.pendingReminderNoteId){let id=window.pendingReminderNoteId;window.pendingReminderNoteId=null;openNoteFromReminder(id);return}
  if(window.pendingSharedText){let shared=window.pendingSharedText;window.pendingSharedText=null;createSharedNote(shared)}
  if(window.pendingSharedImages&&window.pendingSharedImages.length){let images=window.pendingSharedImages;window.pendingSharedImages=[];attachSharedImages(images)}
+ if(window.pendingNewNote){window.pendingNewNote=false;createNote('blank')}
 }
 function save(skipReminderSchedule=false){
  draft.updated=Date.now();
