@@ -60,9 +60,21 @@ function initStore(){
   }catch(e){render()}
  }
 }
+function syncNativeReminders(){
+ if(!window.NoteDevice||!NoteDevice.getReminderTime)return false;
+ let changed=false,now=Date.now();
+ data.notes.forEach(n=>{
+  let next=Number(NoteDevice.getReminderTime(n.id)||0);
+  if(next>now&&next!==n.reminder){n.reminder=next;changed=true}
+  else if(n.reminder>0&&n.reminder<=now&&next<=0){n.reminder=0;changed=true}
+ });
+ if(changed)persist();
+ return changed;
+}
+window.refreshReminders=function(){let changed=syncNativeReminders();if(changed&&(view==='home'||view==='calendar'))render()};
 function style(){document.documentElement.lang=data.lang;document.documentElement.dir=data.lang==='ar'?'rtl':'ltr';document.body.className=data.dark?'dark':'';document.documentElement.style.setProperty('--accent',data.accent||'#176c5a');document.documentElement.style.fontSize=(data.fontSize||16)+'px';if(window.NoteDevice&&NoteDevice.setSystemBarTheme)NoteDevice.setSystemBarTheme(!!data.dark)}
 function btn(label,action,cls=''){return '<button class="'+cls+'" onclick="'+action+'">'+esc(t(label))+'</button>'}
-function render(){style();if(!unlocked)return lockScreen();if(view==='edit')return editor();if(view==='settings')return settings();if(view==='calendar')return calendar();home()}
+function render(){syncNativeReminders();style();if(!unlocked)return lockScreen();if(view==='edit')return editor();if(view==='settings')return settings();if(view==='calendar')return calendar();home()}
 function lockScreen(){let bio=window.NoteDevice&&NoteDevice.hasPin&&NoteDevice.hasPin();app.innerHTML='<section class="lock"><div class="lock-mark">✦</div><h1>'+t('app')+'</h1><p>'+t('pinEnter')+'</p><input id="unlockPin" type="password" inputmode="numeric" maxlength="12" autocomplete="off"><p id="lockError" class="danger"></p><button class="primary" onclick="unlockApp()">'+(data.lang==='ar'?'فتح التطبيق':'Unlock')+'</button>'+(bio?'<p><button onclick="startBiometric()">'+t('biometric')+'</button></p>':'')+'</section>';document.getElementById('unlockPin').focus();document.getElementById('unlockPin').onkeydown=e=>{if(e.key==='Enter')unlockApp()}}
 function unlockApp(){let p=document.getElementById('unlockPin').value;if(window.NoteDevice&&NoteDevice.verifyPin&&NoteDevice.verifyPin(p)){unlocked=true;render()}else document.getElementById('lockError').textContent=t('pinWrong')}
 function startBiometric(){if(window.NoteDevice&&NoteDevice.biometricUnlock)NoteDevice.biometricUnlock()}
