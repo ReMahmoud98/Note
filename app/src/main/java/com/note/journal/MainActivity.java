@@ -307,7 +307,7 @@ public class MainActivity extends FragmentActivity {
                 runOnUiThread(() -> { pickerInProgress = true; requestPermissions(
                     new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATIONS); });
             } else {
-                runJs("window.onNotificationPermissionResult && window.onNotificationPermissionResult(notificationsEnabled())");
+                runJs("window.onNotificationPermissionResult && window.onNotificationPermissionResult(NoteDevice.notificationsEnabled())");
             }
         }
 
