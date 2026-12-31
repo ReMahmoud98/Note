@@ -125,7 +125,7 @@ assert.equal(invalid.notebooks.length, 0);
 
 assert.match(source, /Content-Security-Policy.*connect-src/);
 assert.match(script, /function openDrawer/);
-assert.match(script, /data-view=/);
+assert.match(script, /data\.subscribers\.unshift\(\{id:makeId\(\),\.\.\.c,notes:'',created:now,updated:now\}\);/);
 assert.match(activitySource, /setSafeBrowsingEnabled/);
 assert.match(activitySource, /setAllowFileAccess/);
 assert.match(activitySource, /setBlockNetworkLoads/);
