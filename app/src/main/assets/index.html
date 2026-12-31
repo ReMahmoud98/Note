@@ -27,7 +27,15 @@ function normalizeData(source){
  });
  return d;
 }
-let data;try{data=normalizeData(JSON.parse(localStorage.getItem('note.v1')||'{}'))}catch(e){data=normalizeData(defaults)}
+let storageFailure=false;
+let data=normalizeData(defaults);
+try{
+ const cached=JSON.parse(localStorage.getItem('note.v1')||'{}');
+ if(cached&&cached.sealed===true){
+  const plain=window.NoteDevice&&NoteDevice.decryptData?NoteDevice.decryptData(cached.payload):null;
+  if(!plain)storageFailure=true;else data=normalizeData(JSON.parse(plain));
+ }else data=normalizeData(cached);
+}catch(e){storageFailure=true}
 let view='home',filter='all',search='',draft=null,recording=false,calCursor=new Date(),unlocked=!(window.NoteDevice&&NoteDevice.hasPin&&NoteDevice.hasPin());
 const words={
 ar:{app:'نوتة',subtitle:'مساحة آمنة لأفكارك ومذكراتك',all:'الكل',notes:'ملاحظات',journal:'يومياتي',tasks:'مهام',fav:'المفضلة',archive:'الأرشيف',trash:'المحذوفات',new:'ملاحظة جديدة',search:'ابحث في العناوين والمحتوى والتصنيفات',settings:'الإعدادات',empty:'لا توجد ملاحظات هنا',start:'ابدأ بإنشاء ملاحظة جديدة',back:'رجوع',title:'العنوان',body:'اكتب أفكارك هنا...',type:'النوع',tag:'التصنيف أو المجلد',pin:'تثبيت',unpin:'إلغاء التثبيت',favorite:'إضافة للمفضلة',unfavorite:'إزالة من المفضلة',del:'حذف',restore:'استعادة',erase:'حذف نهائي',confirm:'هل تريد المتابعة؟',share:'مشاركة',dark:'الوضع الداكن',language:'اللغة',addTask:'إضافة مهمة',task:'اكتب المهمة',saved:'حفظ تلقائي',move:'أرشفة',unarchive:'إلغاء الأرشفة',backup:'تصدير نسخة احتياطية',exportAll:'تصدير كل الملاحظات',printAll:'طباعة كل الملاحظات PDF',import:'استيراد نسخة',importWarn:'سيتم استبدال البيانات الحالية. متابعة؟',invalid:'ملف النسخة الاحتياطية غير صالح',untitled:'بدون عنوان',priority:'الأولوية',normal:'عادية',high:'عالية',low:'منخفضة',cancel:'إلغاء',sort:'ترتيب',newest:'الأحدث أولاً',oldest:'الأقدم أولاً',az:'العنوان أبجدياً',reminder:'التذكير',setReminder:'حفظ التذكير',noReminder:'لا يوجد تذكير',past:'اختر وقتاً في المستقبل',attachments:'المرفقات',addPhoto:'إضافة صورة',record:'تسجيل صوتي',stop:'إيقاف التسجيل',repeat:'التكرار',noRepeat:'بدون تكرار',daily:'يومياً',weekly:'أسبوعياً',monthly:'شهرياً',audioReady:'تم حفظ التسجيل',pdf:'تصدير PDF / طباعة',duplicate:'نسخ الملاحظة',color:'لون الملاحظة',security:'الخصوصية والأمان',pinCode:'رمز قفل التطبيق',lockNote:'قفل الملاحظة',unlockNote:'إلغاء قفل الملاحظة',lockedPreview:'ملاحظة مقفلة — أدخل الرمز لعرض المحتوى',notePinTitle:'هذه الملاحظة مقفلة',currentPin:'الرمز الحالي',confirmPin:'تأكيد الرمز الجديد',pinSet:'تعيين أو تغيير الرمز',pinRemove:'إزالة رمز القفل',pinHint:'اختر رمزاً من 4 إلى 12 رقماً. سيُطلب عند فتح التطبيق.',pinEnter:'أدخل رمز القفل',biometric:'استخدام البصمة أو قفل الجهاز',biometricUnavailable:'تعذر استخدام البصمة أو قفل الجهاز على هذا الجهاز',accentLabel:'لون التطبيق',pinWrong:'الرمز غير صحيح',pinOk:'تم تفعيل رمز القفل',pinOff:'تمت إزالة رمز القفل',searchResults:'نتائج البحث',calendar:'التقويم',monthNotes:'ملاحظات هذا الشهر',weekdays:'أيام الأسبوع',today:'اليوم',notesOnDate:'ملاحظات هذا اليوم',stats:'ملخص ملاحظاتك',total:'الإجمالي',completed:'المهام المنجزة',active:'النشطة',today:'اليوم',created:'تاريخ الإنشاء',updated:'آخر تعديل',due:'موعد التذكير',remove:'إزالة',format:'تنسيق',bold:'عريض',list:'قائمة',quote:'اقتباس',dictate:'إملاء صوتي',draw:'رسم باللمس',clearDrawing:'مسح الرسم',saveDrawing:'حفظ الرسم',fontSize:'حجم الخط',exportText:'تصدير نص',noTasks:'لا توجد مهام بعد',reminderSaved:'تم ضبط التذكير على الجهاز',reminderOff:'تم إلغاء التذكير',notification:'السماح بالإشعارات مطلوب لظهور التذكير',permissionDenied:'لم يتم السماح بالإشعارات؛ احفظ التذكير وفعّل الإشعارات من إعدادات الجهاز.',recording:'جارٍ التسجيل...',addAudio:'إضافة تسجيل',clearTrash:'إفراغ سلة المحذوفات',trashAsk:'حذف كل العناصر نهائياً؟',lockNow:'قفل التطبيق الآن',chooseColor:'اختر اللون',noCategory:'بدون تصنيف',tasksProgress:'تقدم المهام',imagePreview:'معاينة الصورة',error:'تعذر إتمام العملية',notesCount:'ملاحظة',taskCount:'مهمة',templates:'ابدأ من قالب',reminders:'التذكيرات القادمة',blankTemplate:'ملاحظة فارغة',dailyTemplate:'يوميات يومية',meetingTemplate:'محضر اجتماع',studyTemplate:'ملاحظات دراسة',ideasTemplate:'دفتر أفكار',tasksTemplate:'قائمة مهام',biometricUnavailable:'تعذر استخدام البصمة أو قفل الجهاز',accentLabel:'لون التطبيق'},
@@ -37,27 +45,53 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const colors=['',' #f5dfbd','#d7e9f5','#dcebd9','#f2dce6','#e6def6','#f5e8a9'];
 function persist(){
  try{
-  if(storageDb){const tx=storageDb.transaction('state','readwrite');tx.objectStore('state').put(data,'app');tx.onerror=()=>alert(t('error'));return true}
-  localStorage.setItem('note.v1',JSON.stringify(data));return true
- }catch(e){try{localStorage.setItem('note.v1',JSON.stringify(data));return true}catch(ignore){alert(t('error'));return false}}
+  let stored=data;
+  if(window.NoteDevice&&NoteDevice.encryptData){
+   const encrypted=NoteDevice.encryptData(JSON.stringify(data));
+   if(!encrypted)throw new Error('Local encryption failed');
+   stored={sealed:true,version:1,payload:encrypted};
+  }
+  if(storageDb){
+   const tx=storageDb.transaction('state','readwrite');
+   tx.objectStore('state').put(stored,'app');
+   tx.onerror=()=>alert(t('error'));
+   return true;
+  }
+  localStorage.setItem('note.v1',JSON.stringify(stored));
+  return true;
+ }catch(e){alert(t('storageProblem'));return false}
 }
 function initStore(){
  if(!('indexedDB' in window)){storageReady=true;render();tryOpenPendingReminder();return}
- let req;try{req=indexedDB.open('NoteLocalStore',1)}catch(e){storageReady=true;render();tryOpenPendingReminder();return}
+ let req;try{req=indexedDB.open('NoteLocalStore',1)}catch(e){storageFailure=true;storageReady=true;render();return}
  req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('state'))req.result.createObjectStore('state')};
- req.onerror=()=>{storageReady=true;render();tryOpenPendingReminder()};
+ req.onerror=()=>{storageFailure=true;storageReady=true;render()};
  req.onsuccess=()=>{
   storageDb=req.result;
   try{
    const tx=storageDb.transaction('state','readonly'),get=tx.objectStore('state').get('app');
    get.onsuccess=()=>{
-    if(get.result&&Array.isArray(get.result.notes))data=normalizeData(get.result);
-    const write=storageDb.transaction('state','readwrite');write.objectStore('state').put(data,'app');
-    try{localStorage.removeItem('note.v1')}catch(e){}
-    storageReady=true;render();tryOpenPendingReminder()
+    try{
+     const stored=get.result;
+     if(stored&&stored.sealed===true){
+      const plain=window.NoteDevice&&NoteDevice.decryptData?NoteDevice.decryptData(stored.payload):null;
+      if(!plain)throw new Error('Unable to decrypt local notes');
+      data=normalizeData(JSON.parse(plain));
+     }else if(stored&&Array.isArray(stored.notes)){
+      data=normalizeData(stored);
+     }
+     storageFailure=false;
+     const write=storageDb.transaction('state','readwrite');
+     const encrypted=window.NoteDevice&&NoteDevice.encryptData?NoteDevice.encryptData(JSON.stringify(data)):null;
+     if(window.NoteDevice&&NoteDevice.encryptData&&!encrypted)throw new Error('Unable to encrypt local notes');
+     write.objectStore('state').put(encrypted?{sealed:true,version:1,payload:encrypted}:data,'app');
+     write.onerror=()=>{storageFailure=true;storageReady=true;render()};
+     try{localStorage.removeItem('note.v1')}catch(e){}
+     storageReady=true;render();tryOpenPendingReminder();
+    }catch(e){storageFailure=true;storageReady=true;render()}
    };
-   get.onerror=()=>{storageReady=true;render();tryOpenPendingReminder()}
-  }catch(e){storageReady=true;render();tryOpenPendingReminder()}
+   get.onerror=()=>{storageFailure=true;storageReady=true;render()}
+  }catch(e){storageFailure=true;storageReady=true;render()}
  }
 }
 function syncNativeReminders(){
