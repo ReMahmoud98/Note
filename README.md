@@ -4,6 +4,7 @@ An offline-first Android productivity notebook with Arabic and English interface
 
 ## Features in this version
 - Arabic RTL and English LTR with live language switching.
+- Refreshed responsive home screen and a unified side drawer for notebooks, subscriber records, calendar, notes, tasks, favorites, archive, trash, and settings.
 - Localized Android home-screen quick-note widget.
 - Monthly calendar with day-based note and reminder filtering.
 - Optional daily, weekly, and monthly repeating reminders, restored across device restarts.
@@ -46,6 +47,9 @@ An offline-first Android productivity notebook with Arabic and English interface
 - `app/src/main/assets/index.html`: bilingual UI, editor, templates, and local data layer.
 - `app/src/main/java/com/note/journal/MainActivity.java`: Android WebView host and native integrations.
 - `app/src/main/java/com/note/journal/ReminderReceiver.java`: notification delivery and reboot recovery.
+- `app/src/main/java/com/note/journal/ReminderSchedule.java`: shared recurrence rules for reminders.
+- `app/src/test/java/com/note/journal/ReminderScheduleTest.java`: reminder recurrence unit tests.
+- `scripts/test-ui.mjs`: Node tests for data normalization, CSV escaping, and encrypted backup.
 - `app/src/main/res`: launcher artwork, app theme, and localized Android app name.
 
 ## Build requirements
@@ -55,7 +59,7 @@ An offline-first Android productivity notebook with Arabic and English interface
 - AndroidX WebKit asset loading keeps the offline UI on a stable local HTTPS origin.
 - Network access on first Gradle sync to resolve AndroidX Biometric.
 
-Open the repository in Android Studio and sync the Gradle project. On 2026-12-31, CI successfully validated the embedded JavaScript, completed the Android unit-test task (NO-SOURCE: no unit-test source files are currently defined), passed Android Lint, and assembled and uploaded a debug APK. No physical-device or emulator installation/smoke test has been performed. A manual-only GitHub Actions workflow is available at Actions → Build Android APK; it runs only when explicitly started and uploads a debug APK artifact.
+Open the repository in Android Studio and sync the Gradle project. The GitHub Actions workflow validates embedded JavaScript, runs Node-based data/security tests, runs Android/JUnit unit tests, runs Android Lint, builds the debug APK, and uploads the artifact. It runs on pushes to `main` and can also be started manually. CI does not replace installation and smoke testing on a physical device or emulator. Debug APKs are development builds; a production release requires a separately managed signing key.
 
 ## Data and privacy
 - Notes and attachments are stored locally in the app's private WebView storage.
