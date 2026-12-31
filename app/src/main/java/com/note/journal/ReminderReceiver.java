@@ -29,6 +29,7 @@ public class ReminderReceiver extends BroadcastReceiver {
         String id = intent.getStringExtra("id");
         String repeat = validRepeat(intent.getStringExtra("repeat"));
         long scheduledAt = intent.getLongExtra("atMillis", System.currentTimeMillis());
+        int repeatDay = intent.getIntExtra("repeatDay", dayOfMonth(scheduledAt));
 
         Intent open = new Intent(context, MainActivity.class);
         open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -59,7 +60,7 @@ public class ReminderReceiver extends BroadcastReceiver {
 
         if (id == null) return;
         if (!"none".equals(repeat)) {
-            scheduleNext(context, id, title, message, repeat, scheduledAt);
+            scheduleNext(context, id, title, message, repeat, scheduledAt, repeatDay);
         } else {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit().remove(id).apply();
@@ -71,10 +72,16 @@ public class ReminderReceiver extends BroadcastReceiver {
             ? repeat : "none";
     }
 
-    private long nextOccurrence(long baseMillis, String repeat, long now) {
+    private int dayOfMonth(long millis) {
+        Calendar calendar = Calendar.getInstance();
+        calendar.setTimeInMillis(millis);
+        return calendar.get(Calendar.DAY_OF_MONTH);
+    }
+
+    private long nextOccurrence(long baseMillis, String repeat, int preferredDay, long now) {
         Calendar calendar = Calendar.getInstance();
         calendar.setTimeInMillis(baseMillis);
-        int preferredDay = calendar.get(Calendar.DAY_OF_MONTH);
+        if (preferredDay < 1 || preferredDay > 31) preferredDay = calendar.get(Calendar.DAY_OF_MONTH);
         int guard = 0;
         while (calendar.getTimeInMillis() <= now && guard++ < 12000) {
             if ("daily".equals(repeat)) {
@@ -95,9 +102,9 @@ public class ReminderReceiver extends BroadcastReceiver {
     }
 
     private void scheduleNext(Context context, String id, String title, String message,
-                              String repeat, long baseMillis) {
+                              String repeat, long baseMillis, int preferredDay) {
         String safeRepeat = validRepeat(repeat);
-        long nextAt = nextOccurrence(baseMillis, safeRepeat, System.currentTimeMillis());
+        long nextAt = nextOccurrence(baseMillis, safeRepeat, preferredDay, System.currentTimeMillis());
         if (nextAt <= 0L) {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(id).apply();
             return;
@@ -109,6 +116,7 @@ public class ReminderReceiver extends BroadcastReceiver {
             reminder.putExtra("message", message == null ? "" : message);
             reminder.putExtra("repeat", safeRepeat);
             reminder.putExtra("atMillis", nextAt);
+            reminder.putExtra("repeatDay", preferredDay);
             PendingIntent pending = PendingIntent.getBroadcast(
                 context, id.hashCode(), reminder,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -123,7 +131,7 @@ public class ReminderReceiver extends BroadcastReceiver {
                 (message == null ? "" : message).getBytes(StandardCharsets.UTF_8),
                 Base64.NO_WRAP | Base64.URL_SAFE);
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                .putString(id, nextAt + "|" + encodedTitle + "|" + encodedMessage + "|" + safeRepeat)
+                .putString(id, nextAt + "|" + encodedTitle + "|" + encodedMessage + "|" + safeRepeat + "|" + preferredDay)
                 .apply();
         } catch (Exception ignored) {}
     }
@@ -138,13 +146,15 @@ public class ReminderReceiver extends BroadcastReceiver {
         for (Map.Entry<String, ?> entry : values.entrySet()) {
             if (!(entry.getValue() instanceof String)) continue;
             try {
-                String[] parts = ((String) entry.getValue()).split("\\|", 4);
+                String[] parts = ((String) entry.getValue()).split("\\|", 5);
                 if (parts.length < 3) { cleanup.remove(entry.getKey()); continue; }
                 long at = Long.parseLong(parts[0]);
                 String repeat = parts.length >= 4 ? validRepeat(parts[3]) : "none";
+                int preferredDay = parts.length >= 5 ? Integer.parseInt(parts[4]) : dayOfMonth(at);
+                if (preferredDay < 1 || preferredDay > 31) preferredDay = dayOfMonth(at);
                 if (at <= now) {
                     if ("none".equals(repeat)) { cleanup.remove(entry.getKey()); continue; }
-                    at = nextOccurrence(at, repeat, now);
+                    at = nextOccurrence(at, repeat, preferredDay, now);
                     if (at <= 0L) { cleanup.remove(entry.getKey()); continue; }
                 }
                 String title = new String(Base64.decode(parts[1], Base64.NO_WRAP | Base64.URL_SAFE), StandardCharsets.UTF_8);
@@ -155,11 +165,12 @@ public class ReminderReceiver extends BroadcastReceiver {
                 reminder.putExtra("message", message);
                 reminder.putExtra("repeat", repeat);
                 reminder.putExtra("atMillis", at);
+                reminder.putExtra("repeatDay", preferredDay);
                 PendingIntent pending = PendingIntent.getBroadcast(
                     context, entry.getKey().hashCode(), reminder,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
                 alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending);
-                cleanup.putString(entry.getKey(), at + "|" + parts[1] + "|" + parts[2] + "|" + repeat);
+                cleanup.putString(entry.getKey(), at + "|" + parts[1] + "|" + parts[2] + "|" + repeat + "|" + preferredDay);
             } catch (Exception e) {
                 cleanup.remove(entry.getKey());
             }
