@@ -113,7 +113,7 @@ function syncNativeReminders(){
  return changed;
 }
 window.refreshReminders=function(){let changed=syncNativeReminders();if(changed&&(view==='home'||view==='calendar'))render()};
-function style(){document.documentElement.lang=data.lang;document.documentElement.dir=data.lang==='ar'?'rtl':'ltr';document.body.className=data.dark?'dark':'';document.documentElement.style.setProperty('--accent',data.accent||'#176c5a');document.documentElement.style.fontSize=(data.fontSize||16)+'px';if(window.NoteDevice&&NoteDevice.setSystemBarTheme)NoteDevice.setSystemBarTheme(!!data.dark)}
+function style(){document.title=t('app');document.documentElement.lang=data.lang;document.documentElement.dir=data.lang==='ar'?'rtl':'ltr';document.body.className=data.dark?'dark':'';document.documentElement.style.setProperty('--accent',data.accent||'#176c5a');document.documentElement.style.fontSize=(data.fontSize||16)+'px';if(window.NoteDevice&&NoteDevice.setSystemBarTheme)NoteDevice.setSystemBarTheme(!!data.dark)}
 function btn(label,action,cls=''){return '<button class="'+cls+'" onclick="'+action+'">'+esc(t(label))+'</button>'}
 function render(){style();if(!unlocked)return lockScreen();if(storageFailure)return storageRecoveryScreen();syncNativeReminders();if(view==='edit')return editor();if(view==='settings')return settings();if(view==='calendar')return calendar();home()}
 function storageRecoveryScreen(){
