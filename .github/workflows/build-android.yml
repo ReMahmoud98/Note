@@ -2,14 +2,17 @@ name: Build Android APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
 
 permissions:
   contents: read
 
 jobs:
   build-debug-apk:
-    name: Build debug APK
-    if: github.ref == 'refs/heads/main'
+    name: Validate and build debug APK
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-apk]'))
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
@@ -30,6 +33,26 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+
+      - name: Validate embedded JavaScript syntax
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          import re
+
+          html = pathlib.Path('app/src/main/assets/index.html').read_text(encoding='utf-8')
+          scripts = re.findall(r'<script>(.*?)</script>', html, re.S)
+          if len(scripts) != 1:
+              raise SystemExit(f'Expected one inline application script, found {len(scripts)}')
+          pathlib.Path('/tmp/note-ui.js').write_text(scripts[0], encoding='utf-8')
+          PY
+          node --check /tmp/note-ui.js
+
+      - name: Run Android unit tests
+        run: gradle --no-daemon :app:testDebugUnitTest
+
+      - name: Run Android lint
+        run: gradle --no-daemon :app:lintDebug
 
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
