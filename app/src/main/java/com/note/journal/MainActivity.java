@@ -219,8 +219,10 @@ public class MainActivity extends FragmentActivity {
 
         @JavascriptInterface public void biometricUnlock() {
             runOnUiThread(() -> {
-                int authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG
-                    | BiometricManager.Authenticators.DEVICE_CREDENTIAL;
+                int authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    authenticators |= BiometricManager.Authenticators.DEVICE_CREDENTIAL;
+                }
                 BiometricManager manager = BiometricManager.from(MainActivity.this);
                 if (manager.canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
                     runJs("window.onBiometricResult && window.onBiometricResult(false)");
@@ -234,7 +236,9 @@ public class MainActivity extends FragmentActivity {
                             runJs("window.onBiometricResult && window.onBiometricResult(true)");
                         }
                         @Override public void onAuthenticationError(int code, CharSequence message) {
-                            runJs("window.onBiometricResult && window.onBiometricResult(false)");
+                            if (code != BiometricPrompt.ERROR_USER_CANCELED && code != BiometricPrompt.ERROR_CANCELED) {
+                                runJs("window.onBiometricResult && window.onBiometricResult(false)");
+                            }
                         }
                     });
                 BiometricPrompt.PromptInfo info = new BiometricPrompt.PromptInfo.Builder()
