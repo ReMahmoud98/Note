@@ -13,7 +13,7 @@ An offline-first Android productivity notebook with Arabic and English interface
 - Reminder permissions are checked before scheduling; saved reminders are re-armed when permission is later enabled, and monthly repeats retain their intended day across short months.
 - Notes, daily journal entries, and task lists.
 - Separate notebooks with multiple ordered pages, paper-style writing area, autosave, text export, and PDF printing.
-- Subscriber register for field electricity-service work: one horizontally scrollable table row per person with full name, address, mobile number, amount, accumulated balance, and active/disconnected status; records can be searched, edited, status-toggled, and exported as CSV.
+- Subscriber register for field electricity-service work: each record includes full name, address, mobile number, amount, accumulated balance, active/disconnected status, required work/items, and free-form notes. Both new fields are searchable, editable, included in encrypted backups, and exported to CSV.
 - Starter templates for blank notes, daily journals, meetings, study notes, ideas, and tasks.
 - Automatic local saving in IndexedDB, plus migration from the earlier localStorage store, served from a secure local HTTPS origin via WebViewAssetLoader.
 - Local database encryption at rest using AES-GCM with an Android Keystore-managed key; a protected recovery screen avoids overwriting data when decryption fails.
@@ -52,7 +52,7 @@ An offline-first Android productivity notebook with Arabic and English interface
 - `app/src/main/java/com/note/journal/ReminderSchedule.java`: shared recurrence rules for reminders.
 - `app/src/test/java/com/note/journal/ReminderScheduleTest.java`: reminder recurrence unit tests.
 - `scripts/test-ui.mjs`: Node tests for data normalization, CSV escaping, and encrypted backup.
-- `app/src/main/res`: launcher artwork, app theme, and localized Android app name.
+- `app/src/main/res`: redesigned notebook-and-ribbon launcher icon, Android 13 monochrome icon, app theme, and localized Android app name.
 
 ## Build requirements
 - Android Studio with Android SDK 35.
@@ -61,7 +61,13 @@ An offline-first Android productivity notebook with Arabic and English interface
 - AndroidX WebKit asset loading keeps the offline UI on a stable local HTTPS origin.
 - Network access on first Gradle sync to resolve AndroidX Biometric.
 
-Open the repository in Android Studio and sync the Gradle project. The GitHub Actions workflow validates embedded JavaScript, runs Node-based data/security tests, runs Android/JUnit unit tests, runs Android Lint, builds the debug APK, and uploads the artifact. It runs on pushes to `main` and can also be started manually. CI does not replace installation and smoke testing on a physical device or emulator. Debug APKs are development builds; a production release requires a separately managed signing key.
+Open the repository in Android Studio and sync the Gradle project. The GitHub Actions workflow validates embedded JavaScript, runs Node-based data/security tests, runs Android/JUnit unit tests, runs Android Lint, builds and verifies an APK, and uploads the artifact. It runs on pushes to `main` and can also be started manually. To create repeatable signed updates, configure the repository Actions secrets `NOTE_KEYSTORE_BASE64`, `NOTE_KEYSTORE_PASSWORD`, `NOTE_KEY_ALIAS`, and `NOTE_KEY_PASSWORD`; the workflow then builds a signed release APK. Without these secrets it creates a debug APK, which is for development only. CI does not replace installation and smoke testing on a physical device or emulator.
+
+## App package and signing
+- The Android package ID remains `com.note.journal`; version 1.2.0 uses versionCode 3.
+- The previously issued 1.1.0 APK was signed by a temporary GitHub-runner debug key whose private keystore was not retained. Android cannot accept a differently signed APK as an in-place update, and the private key cannot be recovered from the APK certificate.
+- For the one-time move from that 1.1.0 APK, export an encrypted backup, uninstall the old app, install the new APK, then restore the backup inside Note. Notebook, subscriber, and note data are included in the encrypted backup; the app PIN is not.
+- For future upgrades, create and keep a private release keystore securely, encode it as Base64 into `NOTE_KEYSTORE_BASE64`, and add its password and alias in the other three GitHub Actions secrets above. Never commit the keystore or its passwords to the repository.
 
 ## Data and privacy
 - Notes and attachments are stored locally in the app's private WebView storage.
