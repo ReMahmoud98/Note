@@ -28,7 +28,7 @@ An offline-first Android productivity notebook with Arabic and English interface
 - Receive shared text and one or multiple shared images from Android Sharesheet as new notes or attachments.
 - Share notes, export individual plain-text files, and export the full notebook as a single text file.
 - Print one note or the complete notebook to PDF using Android's print service.
-- Save and import JSON backup files through Android's document picker.
+- Export portable backups encrypted with PBKDF2-SHA256 and AES-256-GCM; restore them on another device using the backup password. Older plain JSON backups remain importable.
 - Optional app PIN with salted PBKDF2-HMAC-SHA256 verification, confirmation, current-PIN checks when changing/removing, attempt delays, and automatic lock on backgrounding.
 - Individual note locks using the app PIN; locked note text is hidden from previews and bulk text/PDF exports.
 - Optional biometric or Android device-credential unlock when supported.
@@ -52,7 +52,7 @@ Open the repository in Android Studio and sync the Gradle project. The APK has i
 
 ## Data and privacy
 - Notes and attachments are stored locally in the app's private WebView storage.
-- The local database is encrypted at rest with an Android Keystore key. App and individual-note PINs additionally control UI access; JSON backups are exported as readable JSON and contain all notes, including individually locked notes, so keep backup files private.
+- The local database is encrypted at rest with an Android Keystore key. App and individual-note PINs additionally control UI access. Portable backups are encrypted with a separate password; keep that password safe because it is not stored by the app.
 - Use Settings → Export backup to save important data.
 - Reminder delivery depends on Android notification permission and the operating system's background scheduling.
 - This version has no cloud synchronization.
