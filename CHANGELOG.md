@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.0 — Notebooks and subscriber register
+
+### Notebook
+- Added a separate notebooks area with multiple notebooks and ordered pages.
+- Added a paper-style writing surface, page titles, automatic saving, plain-text export, and PDF printing.
+
+### Subscriber register
+- Added subscriber records with full name, address, mobile number, amount, accumulated balance, and active/disconnected electricity status.
+- Added one-row-per-subscriber horizontal table, search, status filters, editing, quick status changes, and CSV export.
+- Included subscriber records and notebook pages in local encrypted storage and portable backups.
+
+### Build status
+- Changes committed to `main`.
+- APK build and tests remain pending explicit owner approval.
+
 ## 0.1.0 — Initial development milestone
 
 ### Readiness fixes
