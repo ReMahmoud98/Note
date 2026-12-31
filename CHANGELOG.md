@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 — Navigation and visual refresh
+
+- Replaced the crowded top-row navigation buttons with a unified side drawer for home, notebooks, subscribers, calendar, notes, tasks, favorites, archive, trash, and settings.
+- Added the side-menu control to the main screen and secondary screen headers, with active-section highlighting and Android back-button dismissal.
+- Refreshed the mobile home screen, typography, buttons, search field, statistics cards, notebook cards, subscriber table, and modal styling.
+- Added matching Arabic and English labels while retaining the existing stored note, notebook, and subscriber data structures.
+
 ## 0.2.0 — Notebooks and subscriber register
 
 ### Notebook
