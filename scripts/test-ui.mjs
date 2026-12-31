@@ -4,7 +4,7 @@ import vm from "node:vm";
 import { webcrypto } from "node:crypto";
 
 const source = await readFile("app/src/main/assets/index.html", "utf8");
-const scripts = [...source.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)];
+const scripts = [...source.matchAll(/<script>([\s\S]*?)<\/script>/g)];
 assert.equal(scripts.length, 1, "the app should contain one bundled application script");
 const script = scripts[0][1];
 
@@ -16,10 +16,10 @@ function between(startText, endText) {
   return script.slice(start, end).trim();
 }
 
-const defaults = between("const defaults=", ";\\nlet storageDb") + ";";
-const normalizeData = between("function normalizeData(source){", "\\nlet storageFailure");
-const csvCell = between("function csvCell(value){", "\\nfunction exportTasksCsv");
-const backupHelpers = between("function bytesToBase64(bytes){", "\\nfunction askBackupPassword");
+const defaults = between("const defaults=", ";\nlet storageDb") + ";";
+const normalizeData = between("function normalizeData(source){", "\nlet storageFailure");
+const csvCell = between("function csvCell(value){", "\nfunction exportTasksCsv");
+const backupHelpers = between("function bytesToBase64(bytes){", "\nfunction askBackupPassword");
 
 const context = vm.createContext({
   console,
