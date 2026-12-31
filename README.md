@@ -14,7 +14,7 @@ An offline-first Android productivity notebook with Arabic and English interface
 - Notes, daily journal entries, and task lists.
 - Separate notebooks with multiple ordered pages, paper-style writing area, autosave, text export, and PDF printing.
 - Subscriber register for field electricity-service work with responsive mobile cards, searchable records, direct dialer links, active/disconnected status, amounts, accumulated balances, required work/items, notes, and CSV export.
-- Scan a printed Arabic subscriber ledger using the camera or image picker. Arabic OCR runs on-device using a packaged Tesseract language model; extracted rows are editable suggestions and require review before saving. Duplicate phone numbers are skipped during import.
+- Scan a printed Arabic subscriber ledger using the camera or image picker. On-device OCR uses landscape normalization, word positions, confidence filtering, and printed header matching to reconstruct table rows; the handwritten notes column is ignored. Extracted rows are reviewed before saving, duplicate phone numbers are skipped, and signed arrears are preserved.
 - Starter templates for blank notes, daily journals, meetings, study notes, ideas, and tasks.
 - Automatic local saving in IndexedDB, plus migration from the earlier localStorage store, served from a secure local HTTPS origin via WebViewAssetLoader.
 - Local database encryption at rest using AES-GCM with an Android Keystore-managed key; a protected recovery screen avoids overwriting data when decryption fails.
@@ -72,8 +72,10 @@ Open the repository in Android Studio and sync the Gradle project. The GitHub Ac
 - For future upgrades, create and keep a private release keystore securely, encode it as Base64 into `NOTE_KEYSTORE_BASE64`, and add its password and alias in the other three GitHub Actions secrets above. Never commit the keystore or its passwords to the repository.
 
 ## Subscriber scan accuracy
-- The OCR model is intended for printed Arabic text. Handwritten entries, ruled tables, stamps, blurred photos, and tight columns may be misread.
-- Every recognized record is shown in an editable review screen before it can be added. Names, phone numbers, addresses, amounts, accumulated balances, and status should be checked against the paper register.
+- Subscriber register scans are normalized to landscape when a landscape ledger is photographed vertically, then recognized on-device with Tesseract page-layout analysis.
+- OCR word bounding boxes and per-word confidence scores are used to group recognized text by the printed table's row and column headings. The parser maps name, mobile number, region, arrears, amount, and required total into their corresponding subscriber fields instead of treating each OCR text line as one record.
+- The dedicated handwritten notes column is intentionally excluded. Low-confidence tokens are filtered; this reduces handwritten marks and pen annotations, but cannot guarantee that every handwritten mark elsewhere on the page will be rejected or that every printed character will be read perfectly.
+- Every extracted record remains editable in the review screen before saving. Check the name, phone number, region, and all three financial columns against the original page. Negative arrears values are preserved.
 - Scanned images are processed locally and are not uploaded by the app. The temporary camera image is stored in the app's private cache and deleted after recognition.
 
 ## Data and privacy
