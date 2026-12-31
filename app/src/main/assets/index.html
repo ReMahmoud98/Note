@@ -1,0 +1,65 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Note</title>
+<style>
+*{box-sizing:border-box} :root{--bg:#f5f4ef;--panel:#fff;--ink:#202b29;--muted:#65736e;--accent:#176c5a;--line:#d9dfd8;--soft:#e1eee8;color-scheme:light}body.dark{--bg:#17201f;--panel:#24312e;--ink:#eef5f0;--muted:#a9bbb3;--accent:#79d9b5;--line:#3b4c46;--soft:#30453c;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif}main{max-width:900px;margin:auto;padding:20px 18px 100px}header{display:flex;align-items:center;justify-content:space-between;gap:10px}h1{font-size:32px;margin:12px 0}h2{margin:8px 0}button,input,textarea,select{font:inherit;color:inherit}button{border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:10px 14px;cursor:pointer}button.primary{background:var(--accent);color:var(--bg);border:0;font-weight:700}input,textarea,select{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;width:100%}textarea{resize:vertical;min-height:240px;line-height:1.7}small,.muted{color:var(--muted)}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.chips{display:flex;gap:8px;overflow:auto;padding:12px 0}.chips button{white-space:nowrap}.chips .active{background:var(--soft);border-color:var(--accent)}.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}.note{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:15px;min-height:130px;overflow:hidden;text-align:start}.note h3{margin:5px 0 10px;overflow-wrap:anywhere}.preview{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.fab{position:fixed;bottom:22px;inset-inline-end:22px;border-radius:24px;box-shadow:0 4px 18px #0002;padding:16px 24px}.empty{text-align:center;padding:55px 10px;color:var(--muted)}.field{display:block;margin:14px 0 6px;font-weight:600}.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.task{display:flex;gap:10px;align-items:center;margin:8px 0}.task input{width:auto}.danger{color:#b83c3c}.section{background:var(--panel);border:1px solid var(--line);padding:16px;border-radius:18px;margin:14px 0} @media(min-width:650px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}} 
+</style></head><body><main id="app"></main><script>
+const app=document.getElementById('app');
+const defaults={lang:'ar',dark:false,notes:[]};
+let data;try{data=JSON.parse(localStorage.getItem('note.v1'))||defaults}catch(e){data=defaults}
+let view='home',filter='all',search='',draft=null,previous='home';
+const words={
+ar:{app:'نوتة',subtitle:'أفكارك ومذكراتك في مكان واحد',all:'الكل',notes:'ملاحظات',journal:'يوميات',tasks:'مهام',fav:'المفضلة',archive:'الأرشيف',trash:'المحذوفات',new:'ملاحظة جديدة',search:'ابحث في الملاحظات',settings:'الإعدادات',empty:'لا توجد ملاحظات هنا',start:'ابدأ بإنشاء ملاحظة جديدة',back:'رجوع',title:'العنوان',body:'اكتب ملاحظتك هنا...',type:'النوع',tag:'المجلد / التصنيف',pin:'تثبيت',unpin:'إلغاء التثبيت',favorite:'إضافة للمفضلة',unfavorite:'إزالة من المفضلة',save:'حفظ',del:'حذف',restore:'استعادة',erase:'حذف نهائي',confirm:'هل تريد المتابعة؟',share:'مشاركة',dark:'الوضع الداكن',language:'اللغة',addTask:'إضافة مهمة',task:'مهمة جديدة',saved:'تم الحفظ تلقائياً',move:'أرشفة',unarchive:'إلغاء الأرشفة',backup:'تصدير نسخة احتياطية',import:'استيراد نسخة',importWarn:'سيتم استبدال الملاحظات الحالية. متابعة؟',invalid:'النسخة غير صالحة',untitled:'بدون عنوان',priority:'الأولوية',normal:'عادية',high:'عالية',low:'منخفضة',cancel:'إلغاء'},
+en:{app:'Note',subtitle:'Your ideas and journals in one place',all:'All',notes:'Notes',journal:'Journal',tasks:'Tasks',fav:'Favorites',archive:'Archive',trash:'Trash',new:'New note',search:'Search notes',settings:'Settings',empty:'No notes here',start:'Create a new note to get started',back:'Back',title:'Title',body:'Write your note here...',type:'Type',tag:'Folder / category',pin:'Pin',unpin:'Unpin',favorite:'Add to favorites',unfavorite:'Remove favorite',save:'Save',del:'Delete',restore:'Restore',erase:'Delete permanently',confirm:'Continue?',share:'Share',dark:'Dark mode',language:'Language',addTask:'Add task',task:'New task',saved:'Autosaved',move:'Archive',unarchive:'Unarchive',backup:'Export backup',import:'Import backup',importWarn:'Replace current notes? Continue?',invalid:'Invalid backup',untitled:'Untitled',priority:'Priority',normal:'Normal',high:'High',low:'Low',cancel:'Cancel'}};
+const t=k=>words[data.lang][k]||k;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function persist(){localStorage.setItem('note.v1',JSON.stringify(data))}
+function style(){document.documentElement.lang=data.lang;document.documentElement.dir=data.lang==='ar'?'rtl':'ltr';document.body.className=data.dark?'dark':''}
+function btn(label,action,cls=''){return '<button class="'+cls+'" onclick="'+action+'">'+esc(t(label))+'</button>'}
+function render(){style();if(view==='edit')return editor();if(view==='settings')return settings();home()}
+function home(){
+let filters=['all','notes','journal','tasks','fav','archive','trash'];
+app.innerHTML='<header><div><h1>'+t('app')+'</h1><small>'+t('subtitle')+'</small></div>'+btn('settings',"view='settings';render()")+'</header><div style="margin-top:20px"><input id="search" placeholder="'+t('search')+'" value="'+esc(search)+'"></div><div class="chips">'+filters.map(f=>'<button class="'+(filter===f?'active':'')+'" onclick="filter=\''+f+'\';render()">'+t(f)+'</button>').join('')+'</div><div id="results"></div><button class="primary fab" onclick="newNote()">＋ '+t('new')+'</button>';
+document.getElementById('search').oninput=e=>{search=e.target.value;results()};results()
+}
+function results(){let q=search.toLowerCase();let list=data.notes.filter(n=>{
+if(filter==='trash'?!n.deleted:n.deleted)return false;
+if(filter==='archive'?!n.archived:filter!=='trash'&&n.archived)return false;
+if(filter==='fav'&&!n.fav)return false;
+if(['notes','journal','tasks'].includes(filter)&&n.type!==filter)return false;
+return [n.title,n.body,n.tag,...(n.tasks||[]).map(x=>x.text)].join(' ').toLowerCase().includes(q)
+}).sort((a,b)=>Number(b.pin)-Number(a.pin)||b.updated-a.updated);
+document.getElementById('results').innerHTML=list.length?'<div class="cards">'+list.map(n=>'<button class="note" onclick="openNote(\''+n.id+'\')"><small>'+esc(t(n.type))+' '+(n.pin?' · ★':'')+(n.fav?' ♥':'')+'</small><h3>'+esc(n.title||t('untitled'))+'</h3><div class="preview">'+esc(n.type==='tasks'?(n.tasks||[]).map(x=>(x.done?'✓ ':'○ ')+x.text).join('\n'):n.body)+'</div><small>'+esc(n.tag)+' · '+new Date(n.updated).toLocaleDateString(data.lang)+'</small></button>').join('')+'</div>':'<div class="empty"><h2>'+t('empty')+'</h2>'+t('start')+'</div>'
+}
+function newNote(){draft={id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),title:'',body:'',tag:'',type:filter==='journal'||filter==='tasks'?filter:'notes',tasks:[],fav:false,pin:false,archived:false,deleted:false,priority:'normal',updated:Date.now()};data.notes.push(draft);view='edit';render()}
+function openNote(id){draft=data.notes.find(n=>n.id===id);if(draft){view='edit';render()}}
+function save(){draft.updated=Date.now();persist()}
+function editor(){let n=draft;
+app.innerHTML='<header>'+btn('back',"view='home';render()")+'<small>'+t('saved')+'</small></header>'+
+'<label class="field">'+t('title')+'</label><input id="title" value="'+esc(n.title)+'" placeholder="'+t('untitled')+'">'+
+'<label class="field">'+t('type')+'</label><select id="type">'+['notes','journal','tasks'].map(k=>'<option value="'+k+'" '+(n.type===k?'selected':'')+'>'+t(k)+'</option>').join('')+'</select>'+
+'<label class="field">'+t('tag')+'</label><input id="tag" value="'+esc(n.tag)+'">'+
+'<div id="content"></div><div class="toolbar">'+btn(n.fav?'unfavorite':'favorite',"toggle('fav')") +btn(n.pin?'unpin':'pin',"toggle('pin')")+
+(n.deleted?btn('restore',"toggle('deleted');view='home';render()")+btn('erase',"erase()",'danger'):btn(n.archived?'unarchive':'move',"toggle('archived');view='home';render()")+btn('del',"toggle('deleted');view='home';render()",'danger'))+
+btn('share',"shareNote()")+'</div>';
+['title','tag'].forEach(k=>document.getElementById(k).oninput=e=>{n[k]=e.target.value;save()});
+document.getElementById('type').onchange=e=>{n.type=e.target.value;save();editor()};content()
+}
+function content(){let n=draft,el=document.getElementById('content');
+if(n.type!=='tasks'){el.innerHTML='<label class="field">'+t('body')+'</label><textarea id="body" placeholder="'+t('body')+'">'+esc(n.body)+'</textarea>';document.getElementById('body').oninput=e=>{n.body=e.target.value;save()};return}
+el.innerHTML='<label class="field">'+t('priority')+'</label><select id="priority">'+['low','normal','high'].map(k=>'<option value="'+k+'" '+(n.priority===k?'selected':'')+'>'+t(k)+'</option>').join('')+'</select><div class="section">'+(n.tasks||[]).map((x,i)=>'<div class="task"><input type="checkbox" '+(x.done?'checked':'')+' onchange="taskDone('+i+',this.checked)"><span style="flex:1;'+(x.done?'text-decoration:line-through':'')+'">'+esc(x.text)+'</span><button onclick="removeTask('+i+')">×</button></div>').join('')+'<input id="task" placeholder="'+t('task')+'"><div class="toolbar">'+btn('addTask','addTask()','primary')+'</div></div>';
+document.getElementById('priority').onchange=e=>{n.priority=e.target.value;save()}
+}
+function addTask(){let v=document.getElementById('task').value.trim();if(v){draft.tasks.push({text:v,done:false});save();content()}}
+function taskDone(i,v){draft.tasks[i].done=v;save();content()}
+function removeTask(i){draft.tasks.splice(i,1);save();content()}
+function toggle(k){draft[k]=!draft[k];save()}
+function erase(){if(confirm(t('confirm'))){data.notes=data.notes.filter(n=>n.id!==draft.id);persist();view='home';render()}}
+function shareNote(){let s=draft.title+'\n'+draft.body+'\n'+(draft.tasks||[]).map(x=>(x.done?'✓ ':'○ ')+x.text).join('\n');NoteDevice.share(s)}
+function settings(){app.innerHTML='<header>'+btn('back',"view='home';render()")+'<h2>'+t('settings')+'</h2></header><div class="section"><label class="field">'+t('language')+'</label><select id="lang"><option value="ar">العربية</option><option value="en">English</option></select><div class="task"><input id="dark" type="checkbox" '+(data.dark?'checked':'')+'><label for="dark">'+t('dark')+'</label></div></div><div class="section"><div class="toolbar">'+btn('backup','backup()')+btn('import',"document.getElementById('file').click()")+'</div><input type="file" id="file" accept=".json,application/json" hidden></div>';
+let l=document.getElementById('lang');l.value=data.lang;l.onchange=e=>{data.lang=e.target.value;persist();render()};document.getElementById('dark').onchange=e=>{data.dark=e.target.checked;persist();render()};
+document.getElementById('file').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let d=JSON.parse(await f.text());if(!Array.isArray(d.notes)||!d.notes.every(n=>n&&typeof n.id==='string'&&Array.isArray(n.tasks)))throw Error();if(confirm(t('importWarn'))){data={lang:d.lang==='en'?'en':'ar',dark:!!d.dark,notes:d.notes};persist();view='home';render()}}catch(err){alert(t('invalid'))}}
+}
+function backup(){NoteDevice.share(JSON.stringify(data))}
+window.handleBack=()=>{if(view!=='home'){view='home';render();return true}return false};render();
+</script></body></html>
