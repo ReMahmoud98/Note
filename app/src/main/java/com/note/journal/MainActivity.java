@@ -14,6 +14,10 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Matrix;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
 import android.provider.MediaStore;
 import android.media.MediaRecorder;
 import android.net.Uri;
@@ -687,6 +691,23 @@ public class MainActivity extends FragmentActivity {
                         bitmap = rotated;
                     }
                 }
+
+                // Normalize color and gently increase contrast before OCR. Keep the
+                // original orientation and avoid a hard threshold that erases faint ink.
+                Bitmap prepared = Bitmap.createBitmap(bitmap.getWidth(), bitmap.getHeight(), Bitmap.Config.ARGB_8888);
+                Canvas canvas = new Canvas(prepared);
+                Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
+                ColorMatrix gray = new ColorMatrix();
+                gray.setSaturation(0f);
+                ColorMatrix contrast = new ColorMatrix(new float[] {
+                    1.18f, 0, 0, 0, -23, 0, 1.18f, 0, 0, -23,
+                    0, 0, 1.18f, 0, -23, 0, 0, 0, 1, 0
+                });
+                gray.postConcat(contrast);
+                paint.setColorFilter(new ColorMatrixColorFilter(gray));
+                canvas.drawBitmap(bitmap, 0, 0, paint);
+                bitmap.recycle();
+                bitmap = prepared;
 
                 File root = new File(getFilesDir(), "note-tesseract");
                 File tessdata = new File(root, "tessdata");
