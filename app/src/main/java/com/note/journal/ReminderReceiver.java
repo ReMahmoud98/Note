@@ -41,7 +41,7 @@ public class ReminderReceiver extends BroadcastReceiver {
             ? new Notification.Builder(context, CHANNEL_ID)
             : new Notification.Builder(context);
         Notification notification = builder
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title == null || title.isEmpty() ? "Note" : title)
             .setContentText(message == null ? "" : message)
             .setStyle(new Notification.BigTextStyle().bigText(message == null ? "" : message))
