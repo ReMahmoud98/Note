@@ -20,7 +20,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/widget_new_note"
-        android:textColor="#176C5A"
+        android:textColor="#147762"
         android:textSize="14sp"
         android:textStyle="bold"
         android:gravity="center"
