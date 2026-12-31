@@ -25,7 +25,7 @@ An offline-first Android productivity notebook with Arabic and English interface
 - Arabic/English speech-to-text input through the device's speech recognizer.
 - A touch drawing pad that saves sketches as note attachments.
 - Android print flow for printing or saving a note as PDF.
-- Receive shared text from Android Sharesheet as a new note.
+- Receive shared text and one or multiple shared images from Android Sharesheet as new notes or attachments.
 - Share notes, export individual plain-text files, and export the full notebook as a single text file.
 - Print one note or the complete notebook to PDF using Android's print service.
 - Save and import JSON backup files through Android's document picker.
