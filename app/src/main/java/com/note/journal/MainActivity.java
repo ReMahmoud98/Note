@@ -71,10 +71,11 @@ public class MainActivity extends FragmentActivity {
     private String pendingExportContent;
     private String pendingExportMime;
     private String pendingReminderNoteId;
+    private String pendingSharedText;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        pendingReminderNoteId = getIntent() == null ? null : getIntent().getStringExtra("note_id");
+        captureIncomingIntent(getIntent());
         WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
         createNotificationChannel();
         web = new WebView(this);
@@ -132,6 +133,15 @@ public class MainActivity extends FragmentActivity {
         }
     }
 
+    private void captureIncomingIntent(Intent intent) {
+        pendingReminderNoteId = intent == null ? null : intent.getStringExtra("note_id");
+        if (intent != null && Intent.ACTION_SEND.equals(intent.getAction()) &&
+            intent.getType() != null && intent.getType().startsWith("text/")) {
+            CharSequence shared = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+            if (shared != null) pendingSharedText = shared.toString();
+        }
+    }
+
     private void deliverPendingReminderNote() {
         if (web == null || pendingReminderNoteId == null || pendingReminderNoteId.isEmpty()) return;
         String id = pendingReminderNoteId;
@@ -139,12 +149,19 @@ public class MainActivity extends FragmentActivity {
         runJs("if(window.openNoteFromReminder){window.openNoteFromReminder(" +
             org.json.JSONObject.quote(id) + ")}else{window.pendingReminderNoteId=" +
             org.json.JSONObject.quote(id) + "}");
+        if (pendingSharedText != null) {
+            String shared = pendingSharedText;
+            pendingSharedText = null;
+            runJs("if(window.receiveSharedText){window.receiveSharedText(" +
+                org.json.JSONObject.quote(shared) + ")}else{window.pendingSharedText=" +
+                org.json.JSONObject.quote(shared) + "}");
+        }
     }
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        pendingReminderNoteId = intent == null ? null : intent.getStringExtra("note_id");
+        captureIncomingIntent(intent);
         deliverPendingReminderNote();
     }
 
