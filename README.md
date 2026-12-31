@@ -6,6 +6,7 @@ An offline-first Android productivity notebook with Arabic and English interface
 - Arabic RTL and English LTR with live language switching.
 - Monthly calendar with day-based note and reminder filtering.
 - Optional daily, weekly, and monthly repeating reminders, restored across device restarts.
+- Reminder notifications open the corresponding note directly after unlocking, when app lock is enabled.
 - Notes, daily journal entries, and task lists.
 - Starter templates for blank notes, daily journals, meetings, study notes, ideas, and tasks.
 - Automatic local saving in IndexedDB, plus migration from the earlier localStorage store, served from a secure local HTTPS origin via WebViewAssetLoader.
@@ -24,6 +25,7 @@ An offline-first Android productivity notebook with Arabic and English interface
 - Save and import JSON backup files through Android's document picker.
 - Optional app PIN with salted PBKDF2-HMAC-SHA256 verification, confirmation, current-PIN checks when changing/removing, attempt delays, and automatic lock on backgrounding.
 - Optional biometric or Android device-credential unlock when supported.
+- Changing or removing an existing PIN requires the current PIN; new PIN entry is confirmed.
 - Native status and navigation bars follow the selected theme.
 
 ## Project structure
