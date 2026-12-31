@@ -110,7 +110,6 @@ const decrypted = await api.decryptBackupObject(encrypted, "correct horse batter
 assert.deepEqual(JSON.parse(JSON.stringify(decrypted)), payload);
 await assert.rejects(
   () => api.decryptBackupObject(encrypted, "incorrect password"),
-  "a wrong backup password must not decrypt protected data"
 );
 
 console.log("UI data normalization, CSV safety, and encrypted-backup tests passed.");
