@@ -6,6 +6,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
+import android.content.ClipData;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -392,6 +393,7 @@ public class MainActivity extends FragmentActivity {
                         MainActivity.this, getPackageName() + ".fileprovider", pendingSubscriberCameraFile);
                     Intent intent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
                     intent.putExtra(MediaStore.EXTRA_OUTPUT, pendingSubscriberCameraUri);
+                    intent.setClipData(ClipData.newRawUri("subscriber-scan", pendingSubscriberCameraUri));
                     intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
                     pickerInProgress = true;
                     startActivityForResult(intent, REQ_SUBSCRIBER_CAMERA);
