@@ -462,8 +462,9 @@ function parseSubscriberOcrText(raw){
      const accumulated=numberCell(getCell(row,'accumulated')),amount=numberCell(getCell(row,'amount')),required=numberCell(getCell(row,'required'));
      const used=[...nameWords,...getCell(row,'phone').filter(w=>w.conf>=48),...addressWords,...getCell(row,'accumulated').filter(w=>w.conf>=48),...getCell(row,'amount').filter(w=>w.conf>=48),...getCell(row,'required').filter(w=>w.conf>=48)];
      const rowConfidence=used.length?Math.round(used.reduce((sum,w)=>sum+w.conf,0)/used.length):0;
-     if(fullName.length>=3&&phone.length>=9){
-      candidates.push({raw:[fullName,phone,address,accumulated,amount,required].filter(Boolean).join(' | '),fullName:fullName.slice(0,160),phone,address:address.slice(0,500),amount:amount||'0',accumulated:accumulated||'0',required,status:'active',confidence:rowConfidence,include:rowConfidence>=68});
+     const hasSubscriberContent=fullName.length>=2||phone.length>=8||address.length>0||accumulated!==''||amount!==''||required!=='';
+     if(hasSubscriberContent){
+      candidates.push({raw:[fullName,phone,address,accumulated,amount,required].filter(Boolean).join(' | '),fullName:fullName.slice(0,160),phone,address:address.slice(0,500),amount:amount||'0',accumulated:accumulated||'0',required,status:'active',confidence:rowConfidence,include:fullName.length>=3&&phone.length>=9&&rowConfidence>=68});
      }
     });
     if(candidates.length)return candidates;
