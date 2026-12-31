@@ -48,7 +48,7 @@ Open the repository in Android Studio and sync the Gradle project. The APK has i
 
 ## Data and privacy
 - Notes and attachments are stored locally in the app's private WebView storage.
-- App and individual-note PIN locks are UI access controls; they do not encrypt the local notes database or JSON backup. Keep exported backups private.
+- App and individual-note PIN locks are UI access controls; they do not encrypt the local notes database or JSON backup. JSON backups contain all note data, including individually locked notes, so keep exported backups private.
 - Use Settings → Export backup to save important data.
 - Reminder delivery depends on Android notification permission and the operating system's background scheduling.
 - This version has no cloud synchronization.
