@@ -682,6 +682,9 @@ public class MainActivity extends FragmentActivity {
                 float rotation = orientation == ExifInterface.ORIENTATION_ROTATE_90 ? 90f
                     : orientation == ExifInterface.ORIENTATION_ROTATE_180 ? 180f
                     : orientation == ExifInterface.ORIENTATION_ROTATE_270 ? 270f : 0f;
+                // Subscriber registers are landscape tables. A page photographed upright
+                // with a portrait phone often has no useful EXIF rotation, so normalize it.
+                if (rotation == 0f && bitmap.getHeight() > bitmap.getWidth() * 1.08f) rotation = 90f;
                 if (rotation != 0f) {
                     Matrix matrix = new Matrix();
                     matrix.postRotate(rotation);
@@ -724,8 +727,15 @@ public class MainActivity extends FragmentActivity {
                 }
                 tess = new TessBaseAPI();
                 if (!tess.init(root.getAbsolutePath(), "ara")) throw new IllegalStateException("Arabic OCR model could not initialize");
+                // Use page layout analysis and keep word bounding boxes/confidence.
+                // The app groups these words back into the printed ledger's table cells.
+                tess.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO);
+                tess.setVariable("preserve_interword_spaces", "1");
                 tess.setImage(bitmap);
-                recognized = tess.getUTF8Text();
+                recognized = tess.getHOCRText(0);
+                if (recognized == null || !recognized.contains("ocrx_word")) {
+                    recognized = tess.getUTF8Text();
+                }
                 confidence = tess.meanConfidence();
                 success = recognized != null && !recognized.trim().isEmpty();
             } catch (Exception ignored) {
