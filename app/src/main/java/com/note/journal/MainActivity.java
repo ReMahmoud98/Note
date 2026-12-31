@@ -533,6 +533,11 @@ public class MainActivity extends FragmentActivity {
         }
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        runJs("window.refreshReminders && window.refreshReminders()");
+    }
+
     @Override protected void onStop() {
         if (isRecording) finishRecorder();
         if (!pickerInProgress && web != null) {
