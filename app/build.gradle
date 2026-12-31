@@ -8,8 +8,28 @@ android {
         applicationId 'com.note.journal'
         minSdk 26
         targetSdk 35
-        versionCode 2
-        versionName '1.1.0'
+        versionCode 3
+        versionName '1.2.0'
+    }
+
+    def hasReleaseKey = ['NOTE_KEYSTORE_PATH', 'NOTE_KEYSTORE_PASSWORD', 'NOTE_KEY_ALIAS', 'NOTE_KEY_PASSWORD'].every { System.getenv(it)?.trim() }
+
+    signingConfigs {
+        if (hasReleaseKey) {
+            noteRelease {
+                storeFile file(System.getenv('NOTE_KEYSTORE_PATH'))
+                storePassword System.getenv('NOTE_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('NOTE_KEY_ALIAS')
+                keyPassword System.getenv('NOTE_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (hasReleaseKey) signingConfig signingConfigs.noteRelease
+            minifyEnabled false
+        }
     }
 
     compileOptions {
