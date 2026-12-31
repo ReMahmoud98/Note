@@ -319,6 +319,7 @@ public class MainActivity extends FragmentActivity {
                 intent.putExtra("message", message == null ? "" : message);
                 intent.putExtra("id", id);
                 intent.putExtra("repeat", validRepeat(repeat));
+                intent.putExtra("atMillis", atMillis);
                 int requestCode = id.hashCode();
                 PendingIntent pending = PendingIntent.getBroadcast(
                     MainActivity.this, requestCode, intent,
