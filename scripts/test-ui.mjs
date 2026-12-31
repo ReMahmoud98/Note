@@ -8,6 +8,10 @@ const script = await readFile("app/src/main/assets/app.js", "utf8");
 const css = await readFile("app/src/main/assets/app.css", "utf8");
 const activitySource = await readFile("app/src/main/java/com/note/journal/MainActivity.java", "utf8");
 const manifestSource = await readFile("app/src/main/AndroidManifest.xml", "utf8");
+const gradleSource = await readFile("app/build.gradle", "utf8");
+const workflowSource = await readFile(".github/workflows/build-android.yml", "utf8");
+const launcherIcon = await readFile("app/src/main/res/drawable/ic_note_foreground.xml", "utf8");
+const monochromeIcon = await readFile("app/src/main/res/drawable/ic_note_monochrome.xml", "utf8");
 assert.match(source, /href="app\.css"/, "HTML should load the external stylesheet");
 assert.match(source, /src="app\.js"/, "HTML should load the external application script");
 assert.doesNotMatch(source, /<script>[\s\S]*?<\/script>/, "application logic should not be embedded in HTML");
@@ -78,7 +82,9 @@ const restored = api.normalizeData({
     phone: "0590000000",
     amount: "12.349",
     accumulated: "25.50",
-    status: "disconnected"
+    status: "disconnected",
+    required: "Replace meter and inspect wiring",
+    notes: "Call before visiting; customer is available after 4 PM."
   }]
 });
 
@@ -93,6 +99,14 @@ assert.equal(restored.subscribers[0].fullName, "Test subscriber");
 assert.equal(restored.subscribers[0].amount, 12.35, "currency values should be rounded to cents");
 assert.equal(restored.subscribers[0].accumulated, 25.5);
 assert.equal(restored.subscribers[0].status, "disconnected");
+assert.equal(restored.subscribers[0].required, "Replace meter and inspect wiring");
+assert.equal(restored.subscribers[0].notes, "Call before visiting; customer is available after 4 PM.");
+const oldSubscriber = api.normalizeData({ subscribers: [{ id: "legacy_sub", fullName: "Legacy" }] }).subscribers[0];
+assert.equal(oldSubscriber.required, "", "older subscriber records should migrate with an empty required field");
+assert.equal(oldSubscriber.notes, "", "older subscriber records should migrate with empty notes");
+const longSubscriber = api.normalizeData({ subscribers: [{ id: "long_sub", required: "r".repeat(1500), notes: "n".repeat(4500) }] }).subscribers[0];
+assert.equal(longSubscriber.required.length, 1200);
+assert.equal(longSubscriber.notes.length, 4000);
 
 const invalid = api.normalizeData({
   notes: [{ id: "../bad id", title: 42, body: {}, type: "unknown" }],
@@ -113,6 +127,16 @@ assert.match(activitySource, /setAllowFileAccess/);
 assert.match(activitySource, /setBlockNetworkLoads/);
 assert.match(manifestSource, /android:usesCleartextTraffic/);
 assert.match(manifestSource, /android:allowBackup/);
+assert.match(script, /id="subscriberRequired"/);
+assert.match(script, /id="subscriberNotes"/);
+assert.match(script, /c\.required,c\.notes/);
+assert.match(gradleSource, /versionCode 3/);
+assert.match(gradleSource, /versionName '1\.2\.0'/);
+assert.ok(gradleSource.includes("applicationId 'com.note.journal'"), "the package ID must remain stable for upgrades");
+assert.match(workflowSource, /note-stable-debug-signing-v1/);
+assert.match(launcherIcon, /#FFF1D2/);
+assert.match(launcherIcon, /#0C6A49/);
+assert.match(monochromeIcon, /<vector/);
 
 assert.equal(api.csvCell("plain"), '"plain"');
 assert.equal(api.csvCell('a "quote"'), '"a ""quote"""');
