@@ -13,9 +13,6 @@ assert.match(source, /src="app\.js"/, "HTML should load the external application
 assert.doesNotMatch(source, /<script>[\s\S]*?<\/script>/, "application logic should not be embedded in HTML");
 assert.match(css, /\.side-drawer/, "the stylesheet should include the side navigation");
 assert.match(css, /\.side-drawer\{[^}]*inset-inline-start:0/, "the drawer should open from the language start edge");
-assert.ok(initStore.indexOf("write.oncomplete") < initStore.indexOf("localStorage.removeItem('note.v1')"), "legacy data should only be deleted after the IndexedDB write completes");
-assert.match(initStore, /write\.onabort=fail/);
-
 function between(startText, endText) {
   const start = script.indexOf(startText);
   assert.notEqual(start, -1, `missing source section: ${startText}`);
@@ -29,6 +26,8 @@ const normalizeData = between("function normalizeData(source){", "\nlet storageF
 const csvCell = between("function csvCell(value){", "\nfunction exportTasksCsv");
 const backupHelpers = between("function bytesToBase64(bytes){", "\nfunction askBackupPassword");
 const initStore = between("function initStore(){", "\nlet storageFailure");
+assert.ok(initStore.indexOf("write.oncomplete") < initStore.indexOf("localStorage.removeItem('note.v1')"), "legacy data should only be deleted after the IndexedDB write completes");
+assert.match(initStore, /write\\.onabort=fail/);
 
 const context = vm.createContext({
   console,
