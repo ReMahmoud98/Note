@@ -35,7 +35,7 @@ const context = vm.createContext({
   TextEncoder,
   TextDecoder,
   crypto: webcrypto,
-  window: { NoteDevice: null },
+  window: { NoteDevice: null, crypto: webcrypto },
   btoa: value => Buffer.from(value, "binary").toString("base64"),
   atob: value => Buffer.from(value, "base64").toString("binary")
 });
