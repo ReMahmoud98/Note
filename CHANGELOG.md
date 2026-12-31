@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0 — UI, reliability and verification
+
+- Redesigned the mobile home screen and introduced a unified side drawer with active navigation states.
+- Improved responsive spacing, cards, buttons, inputs, theme colors, and native system-bar colors.
+- Added a restrictive offline Content Security Policy, enabled Android WebView Safe Browsing, disabled WebView debugging, and explicitly disabled cleartext network traffic.
+- Centralized daily, weekly, and monthly reminder recurrence rules and added Java unit tests for date handling, month-end dates, and leap years.
+- Added Node tests for data normalization, duplicate-ID handling, subscriber amount validation, CSV formula protection, and encrypted backup round trips.
+- Updated Android version metadata to 1.1.0 (versionCode 2) and enabled CI checks/builds on pushes to `main`.
+
 ## 0.3.0 — Navigation and visual refresh
 
 - Replaced the crowded top-row navigation buttons with a unified side drawer for home, notebooks, subscribers, calendar, notes, tasks, favorites, archive, trash, and settings.
