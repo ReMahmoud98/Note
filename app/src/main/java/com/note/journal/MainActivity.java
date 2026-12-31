@@ -143,12 +143,14 @@ public class MainActivity extends FragmentActivity {
     }
 
     private void deliverPendingReminderNote() {
-        if (web == null || pendingReminderNoteId == null || pendingReminderNoteId.isEmpty()) return;
-        String id = pendingReminderNoteId;
-        pendingReminderNoteId = null;
-        runJs("if(window.openNoteFromReminder){window.openNoteFromReminder(" +
-            org.json.JSONObject.quote(id) + ")}else{window.pendingReminderNoteId=" +
-            org.json.JSONObject.quote(id) + "}");
+        if (web == null) return;
+        if (pendingReminderNoteId != null && !pendingReminderNoteId.isEmpty()) {
+            String id = pendingReminderNoteId;
+            pendingReminderNoteId = null;
+            runJs("if(window.openNoteFromReminder){window.openNoteFromReminder(" +
+                org.json.JSONObject.quote(id) + ")}else{window.pendingReminderNoteId=" +
+                org.json.JSONObject.quote(id) + "}");
+        }
         if (pendingSharedText != null) {
             String shared = pendingSharedText;
             pendingSharedText = null;
