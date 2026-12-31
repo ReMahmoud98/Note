@@ -23,6 +23,9 @@ import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.ValueCallback;
+import androidx.biometric.BiometricManager;
+import androidx.biometric.BiometricPrompt;
+import androidx.core.content.ContextCompat;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -42,12 +45,15 @@ public class MainActivity extends Activity {
     private static final int REQ_AUDIO = 4102;
     private static final int REQ_NOTIFICATIONS = 4103;
     private static final int REQ_FILE = 4104;
+    private static final int REQ_EXPORT = 4105;
     private static final String CHANNEL_ID = "note_reminders";
     private WebView web;
     private MediaRecorder recorder;
     private File recordingFile;
     private boolean isRecording = false;
     private ValueCallback<Uri[]> filePathCallback;
+    private String pendingExportContent;
+    private String pendingExportMime;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -174,6 +180,48 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean clearPin() {
             getSharedPreferences("note_lock", MODE_PRIVATE).edit().clear().apply();
             return true;
+        }
+
+        @JavascriptInterface public void biometricUnlock() {
+            runOnUiThread(() -> {
+                int authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG
+                    | BiometricManager.Authenticators.DEVICE_CREDENTIAL;
+                BiometricManager manager = BiometricManager.from(MainActivity.this);
+                if (manager.canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
+                    runJs("window.onBiometricResult && window.onBiometricResult(false)");
+                    return;
+                }
+                BiometricPrompt prompt = new BiometricPrompt(
+                    MainActivity.this,
+                    ContextCompat.getMainExecutor(MainActivity.this),
+                    new BiometricPrompt.AuthenticationCallback() {
+                        @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                            runJs("window.onBiometricResult && window.onBiometricResult(true)");
+                        }
+                        @Override public void onAuthenticationError(int code, CharSequence message) {
+                            runJs("window.onBiometricResult && window.onBiometricResult(false)");
+                        }
+                    });
+                BiometricPrompt.PromptInfo info = new BiometricPrompt.PromptInfo.Builder()
+                    .setTitle("Unlock Note")
+                    .setSubtitle("Authenticate to access your notes")
+                    .setAllowedAuthenticators(authenticators)
+                    .build();
+                prompt.authenticate(info);
+            });
+        }
+
+        @JavascriptInterface public void saveTextFile(String name, String mime, String content) {
+            runOnUiThread(() -> {
+                pendingExportContent = content == null ? "" : content;
+                pendingExportMime = mime == null ? "text/plain" : mime;
+                Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType(pendingExportMime);
+                intent.putExtra(Intent.EXTRA_TITLE, name == null ? "Note-export.txt" : name);
+                try { startActivityForResult(intent, REQ_EXPORT); }
+                catch (Exception e) { pendingExportContent = null; pendingExportMime = null; runJs("window.onExportSaved && window.onExportSaved(false)"); }
+            });
         }
 
         @JavascriptInterface public void requestNotifications() {
@@ -315,6 +363,23 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent result) {
         super.onActivityResult(requestCode, resultCode, result);
+        if (requestCode == REQ_EXPORT) {
+            boolean saved = false;
+            Uri uri = result == null ? null : result.getData();
+            if (resultCode == RESULT_OK && uri != null && pendingExportContent != null) {
+                try (java.io.OutputStream out = getContentResolver().openOutputStream(uri)) {
+                    if (out != null) {
+                        out.write(pendingExportContent.getBytes(StandardCharsets.UTF_8));
+                        out.flush();
+                        saved = true;
+                    }
+                } catch (Exception ignored) {}
+            }
+            pendingExportContent = null;
+            pendingExportMime = null;
+            runJs("window.onExportSaved && window.onExportSaved(" + (saved ? "true" : "false") + ")");
+            return;
+        }
         if (requestCode == REQ_FILE) {
             if (filePathCallback != null) {
                 Uri[] selected = WebChromeClient.FileChooserParams.parseResult(resultCode, result);
