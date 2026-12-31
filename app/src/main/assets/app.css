@@ -178,3 +178,56 @@ textarea{border-radius:16px;min-height:150px;line-height:1.75}
  button{padding-inline:13px}
 }
 @media(prefers-reduced-motion:reduce){button,.subscriber-table tbody tr{transition:none}}
+
+
+/* Note 1.3 — viewport-safe controls and compact subscriber cards */
+html,body{width:100%;min-height:100%;overflow-x:hidden}
+body{min-height:100dvh}
+#app{min-height:100dvh;min-width:0}
+main{min-width:0;min-height:100dvh;padding-bottom:calc(116px + env(safe-area-inset-bottom))}
+header{flex-wrap:wrap;min-width:0}
+header>h2{flex:1 1 150px;min-width:0;overflow-wrap:anywhere}
+.section,.modal-panel,.note-card,.notebook-card{min-width:0}
+.toolbar{display:flex;flex-wrap:wrap;align-items:stretch;min-width:0}
+.toolbar>button{flex:1 1 140px;min-width:0;max-width:100%;white-space:normal;line-height:1.35}
+button,input,textarea,select{max-width:100%}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 48%,transparent);outline-offset:2px}
+.modal-backdrop{overflow-y:auto;overscroll-behavior:contain;place-items:center;align-items:center;padding:16px 12px calc(16px + env(safe-area-inset-bottom))}
+.modal-panel{width:min(600px,100%);max-height:calc(100dvh - 32px - env(safe-area-inset-top));overflow-y:auto;overscroll-behavior:contain}
+.subscriber-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px;margin-top:13px;min-width:0}
+.subscriber-card{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:15px;box-shadow:var(--shadow-soft);display:flex;flex-direction:column;gap:12px}
+.subscriber-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;min-width:0}
+.subscriber-card-head>div{min-width:0;display:flex;flex-direction:column;gap:3px}
+.subscriber-card-head>div>b{font-size:1.04em;overflow-wrap:anywhere}
+.subscriber-card-head>div>small{overflow-wrap:anywhere;line-height:1.5}
+.subscriber-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:10px 0;border-block:1px solid var(--line)}
+.subscriber-facts>div{min-width:0;display:flex;flex-direction:column;gap:3px}
+.subscriber-facts small,.subscriber-card-detail small{font-size:11px;color:var(--muted)}
+.subscriber-facts b{font-size:.94em;min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.phone-number{display:inline-flex;align-items:center;min-height:38px;padding:3px 6px;border:0;border-radius:9px;background:var(--soft);color:var(--accent);font-weight:800;white-space:normal;text-align:start;overflow-wrap:anywhere;box-shadow:none}
+.subscriber-card-detail{min-width:0;display:grid;grid-template-columns:1fr;gap:2px}
+.subscriber-card-detail p{margin:0 0 7px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+.subscriber-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:auto}
+.subscriber-actions button{min-width:0;min-height:43px;padding:8px 6px;white-space:normal;line-height:1.25;font-size:.9em}
+.ocr-review-panel{width:min(680px,100%)}
+.ocr-review-list{display:flex;flex-direction:column;gap:10px;margin:13px 0}
+.ocr-review-item{min-width:0;border:1px solid var(--line);border-radius:16px;padding:12px;background:var(--soft-2)}
+.ocr-select{display:flex;align-items:center;gap:9px;font-size:.92em}
+.ocr-select input{width:20px;min-height:20px;flex:0 0 auto}
+.ocr-raw{display:block;margin:8px 0;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
+.ocr-review-item .field{margin-top:9px}
+@media(max-width:520px){
+ main{padding-inline:12px;padding-bottom:calc(112px + env(safe-area-inset-bottom))}
+ .subscriber-grid{grid-template-columns:minmax(0,1fr)}
+ .subscriber-card{padding:13px;border-radius:18px}
+ .subscriber-facts{gap:5px}
+ .subscriber-facts b{font-size:.88em}
+ .subscriber-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .modal-panel{padding:16px 13px calc(16px + env(safe-area-inset-bottom))}
+ .toolbar>button{flex-basis:calc(50% - 8px)}
+}
+@media(max-width:350px){
+ .subscriber-facts{grid-template-columns:1fr 1fr}
+ .subscriber-actions{grid-template-columns:1fr}
+ .toolbar>button{flex-basis:100%}
+}
