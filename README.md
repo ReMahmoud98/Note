@@ -11,6 +11,8 @@ An offline-first Android productivity notebook with Arabic and English interface
 - Notes, daily journal entries, and task lists.
 - Starter templates for blank notes, daily journals, meetings, study notes, ideas, and tasks.
 - Automatic local saving in IndexedDB, plus migration from the earlier localStorage store, served from a secure local HTTPS origin via WebViewAssetLoader.
+- Local database encryption at rest using AES-GCM with an Android Keystore-managed key; a protected recovery screen avoids overwriting data when decryption fails.
+- Debounced autosave with a final flush when Android backgrounds the app.
 - Search across titles, text, categories, and task items.
 - Category chips, pinned notes, favorites, archive, trash, and permanent deletion.
 - Sorting by newest, oldest, or title.
@@ -48,7 +50,7 @@ Open the repository in Android Studio and sync the Gradle project. The APK has i
 
 ## Data and privacy
 - Notes and attachments are stored locally in the app's private WebView storage.
-- App and individual-note PIN locks are UI access controls; they do not encrypt the local notes database or JSON backup. JSON backups contain all note data, including individually locked notes, so keep exported backups private.
+- The local database is encrypted at rest with an Android Keystore key. App and individual-note PINs additionally control UI access; JSON backups are exported as readable JSON and contain all notes, including individually locked notes, so keep backup files private.
 - Use Settings → Export backup to save important data.
 - Reminder delivery depends on Android notification permission and the operating system's background scheduling.
 - This version has no cloud synchronization.
