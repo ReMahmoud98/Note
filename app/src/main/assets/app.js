@@ -54,8 +54,8 @@ function normalizeData(source){
   c.phone=typeof c.phone==='string'?c.phone.slice(0,60):'';
   c.required=typeof c.required==='string'?c.required.slice(0,1200):'';
   c.notes=typeof c.notes==='string'?c.notes.slice(0,4000):'';
-  const validMoney=v=>{let n=Number(v);return Number.isFinite(n)&&n>=0&&n<=1000000000000?Math.round(n*100)/100:0};
-  c.amount=validMoney(c.amount);c.accumulated=validMoney(c.accumulated);
+  const validMoney=(v,allowNegative=false)=>{let n=Number(v);return Number.isFinite(n)&&(allowNegative||n>=0)&&Math.abs(n)<=1000000000000?Math.round(n*100)/100:0};
+  c.amount=validMoney(c.amount);c.accumulated=validMoney(c.accumulated,true);
   c.status=c.status==='disconnected'?'disconnected':'active';
   c.created=Number.isFinite(Number(c.created))&&Number(c.created)>0?Number(c.created):Date.now();
   c.updated=Number.isFinite(Number(c.updated))&&Number(c.updated)>0?Number(c.updated):c.created;
@@ -349,7 +349,7 @@ function newSubscriber(){subscriberDraft={id:makeId(),fullName:'',address:'',pho
 function editSubscriber(id){let c=data.subscribers.find(x=>x.id===id);if(!c)return;subscriberDraft=JSON.parse(JSON.stringify(c));view='subscriberEditor';render()}
 function subscriberEditor(){
  let c=subscriberDraft;if(!c){view='subscribers';return subscribers()}
- app.innerHTML='<header>'+backBtn("subscriberDraft=null;view='subscribers';render()")+'<h2>'+t('subscriberTitle')+'</h2></header><section class="section"><div class="form-grid"><div><label class="field">'+t('fullName')+'</label><input id="subscriberName" maxlength="160" value="'+esc(c.fullName)+'" autocomplete="name"></div><div><label class="field">'+t('phone')+'</label><input id="subscriberPhone" type="tel" maxlength="60" value="'+esc(c.phone)+'" autocomplete="tel"></div><div><label class="field">'+t('address')+'</label><input id="subscriberAddress" maxlength="500" value="'+esc(c.address)+'"></div><div><label class="field">'+t('powerStatus')+'</label><select id="subscriberStatus"><option value="active" '+(c.status==='active'?'selected':'')+'>'+t('activeStatus')+'</option><option value="disconnected" '+(c.status==='disconnected'?'selected':'')+'>'+t('disconnected')+'</option></select></div><div><label class="field">'+t('amount')+'</label><input id="subscriberAmount" type="number" min="0" max="1000000000000" step="0.01" value="'+Number(c.amount||0)+'" inputmode="decimal"></div><div><label class="field">'+t('accumulated')+'</label><input id="subscriberAccumulated" type="number" min="0" max="1000000000000" step="0.01" value="'+Number(c.accumulated||0)+'" inputmode="decimal"></div><div class="subscriber-field-wide"><label class="field">'+t('requiredItems')+'</label><textarea class="subscriber-mini-textarea" id="subscriberRequired" rows="3" maxlength="1200" placeholder="'+t('requiredItemsHint')+'">'+esc(c.required||'')+'</textarea></div><div class="subscriber-field-wide"><label class="field">'+t('subscriberNotes')+'</label><textarea class="subscriber-mini-textarea" id="subscriberNotes" rows="4" maxlength="4000" placeholder="'+t('subscriberNotesHint')+'">'+esc(c.notes||'')+'</textarea></div></div><p class="hint">'+t('noCurrency')+'</p><div class="toolbar"><button class="primary" onclick="saveSubscriber()">'+t('save')+'</button>'+btn('cancel',"subscriberDraft=null;view='subscribers';render()")+'</div></section>'
+ app.innerHTML='<header>'+backBtn("subscriberDraft=null;view='subscribers';render()")+'<h2>'+t('subscriberTitle')+'</h2></header><section class="section"><div class="form-grid"><div><label class="field">'+t('fullName')+'</label><input id="subscriberName" maxlength="160" value="'+esc(c.fullName)+'" autocomplete="name"></div><div><label class="field">'+t('phone')+'</label><input id="subscriberPhone" type="tel" maxlength="60" value="'+esc(c.phone)+'" autocomplete="tel"></div><div><label class="field">'+t('address')+'</label><input id="subscriberAddress" maxlength="500" value="'+esc(c.address)+'"></div><div><label class="field">'+t('powerStatus')+'</label><select id="subscriberStatus"><option value="active" '+(c.status==='active'?'selected':'')+'>'+t('activeStatus')+'</option><option value="disconnected" '+(c.status==='disconnected'?'selected':'')+'>'+t('disconnected')+'</option></select></div><div><label class="field">'+t('amount')+'</label><input id="subscriberAmount" type="number" min="0" max="1000000000000" step="0.01" value="'+Number(c.amount||0)+'" inputmode="decimal"></div><div><label class="field">'+t('accumulated')+'</label><input id="subscriberAccumulated" type="number" min="-1000000000000" max="1000000000000" step="0.01" value="'+Number(c.accumulated||0)+'" inputmode="decimal"></div><div class="subscriber-field-wide"><label class="field">'+t('requiredItems')+'</label><textarea class="subscriber-mini-textarea" id="subscriberRequired" rows="3" maxlength="1200" placeholder="'+t('requiredItemsHint')+'">'+esc(c.required||'')+'</textarea></div><div class="subscriber-field-wide"><label class="field">'+t('subscriberNotes')+'</label><textarea class="subscriber-mini-textarea" id="subscriberNotes" rows="4" maxlength="4000" placeholder="'+t('subscriberNotesHint')+'">'+esc(c.notes||'')+'</textarea></div></div><p class="hint">'+t('noCurrency')+'</p><div class="toolbar"><button class="primary" onclick="saveSubscriber()">'+t('save')+'</button>'+btn('cancel',"subscriberDraft=null;view='subscribers';render()")+'</div></section>'
 }
 function saveSubscriber(){
  if(!subscriberDraft)return;
@@ -357,7 +357,7 @@ function saveSubscriber(){
  let amountText=document.getElementById('subscriberAmount').value,accText=document.getElementById('subscriberAccumulated').value;
  let amount=amountText===''?0:Number(amountText),accumulated=accText===''?0:Number(accText);
  if(!name){alert(t('requiredName'));return}
- if(!Number.isFinite(amount)||amount<0||amount>1e12||!Number.isFinite(accumulated)||accumulated<0||accumulated>1e12){alert(t('invalidAmount'));return}
+ if(!Number.isFinite(amount)||amount<0||amount>1e12||!Number.isFinite(accumulated)||Math.abs(accumulated)>1e12){alert(t('invalidAmount'));return}
  subscriberDraft.fullName=name;subscriberDraft.address=address;subscriberDraft.phone=phone;
  subscriberDraft.amount=Math.round(amount*100)/100;subscriberDraft.accumulated=Math.round(accumulated*100)/100;
  subscriberDraft.required=document.getElementById('subscriberRequired').value.trim().slice(0,1200);
@@ -388,42 +388,106 @@ function westernDigits(value){
  })
 }
 function parseSubscriberOcrText(raw){
- const lines=String(raw||'').replace(/\r/g,'\n').split(/\n+/).map(x=>x.trim()).filter(x=>x.length>=2).slice(0,300);
+ const source=String(raw||'');
+ if(source.indexOf('ocrx_word')!==-1){
+  const words=[],pattern=/<span\b(?=[^>]*class=['"][^'"]*\bocrx_word\b[^'"]*['"])[^>]*>([\s\S]*?)<\/span>/gi;
+  let match;
+  const decode=value=>String(value||'').replace(/<[^>]*>/g,' ').replace(/&#x([0-9a-f]+);/gi,(_,n)=>String.fromCharCode(parseInt(n,16))).replace(/&#(\d+);/g,(_,n)=>String.fromCharCode(Number(n))).replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&').replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/\s+/g,' ').trim();
+  while((match=pattern.exec(source))!==null){
+   const attrs=match[0].slice(0,match[0].indexOf('>'));
+   const title=(attrs.match(/\btitle=['"]([^'"]+)['"]/i)||[])[1]||'';
+   const box=title.match(/bbox\s+(-?\d+)\s+(-?\d+)\s+(-?\d+)\s+(-?\d+)/i);
+   const confidence=title.match(/x_wconf\s+(\d+)/i);
+   const text=decode(match[1]);
+   if(!box||!text)continue;
+   const x1=Number(box[1]),y1=Number(box[2]),x2=Number(box[3]),y2=Number(box[4]);
+   if(!(x2>x1&&y2>y1))continue;
+   words.push({text,conf:confidence?Number(confidence[1]):0,x1,y1,x2,y2,cx:(x1+x2)/2,cy:(y1+y2)/2,h:y2-y1});
+  }
+  if(words.length>=12){
+   const heights=words.map(w=>w.h).sort((a,b)=>a-b),medianHeight=heights[Math.floor(heights.length/2)]||14;
+   const tolerance=Math.max(8,medianHeight*.82),rows=[];
+   words.sort((a,b)=>a.cy-b.cy||b.cx-a.cx).forEach(w=>{
+    let row=rows[rows.length-1];
+    if(!row||Math.abs(row.cy-w.cy)>tolerance){row={cy:w.cy,words:[]};rows.push(row)}
+    row.words.push(w);row.cy=row.words.reduce((sum,item)=>sum+item.cy,0)/row.words.length;
+   });
+   const norm=value=>String(value||'').toLowerCase().replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/[^\u0600-\u06ffa-z0-9]/gi,'');
+   const headerRules={fullName:/الاسم|اسم/,phone:/الجوال|الهاتف/,address:/المنطقة|منطقه/,accumulated:/المتأخرات|المتاخرات/,amount:/المبلغ/,required:/المطلوب/,notes:/ملاحظ/};
+   const headerText=row=>norm(row.words.map(w=>w.text).join(' '));
+   const headerScore=row=>Object.keys(headerRules).filter(key=>headerRules[key].test(headerText(row))).length;
+   let header=null,bestScore=0;
+   rows.slice(0,Math.min(rows.length,24)).forEach(row=>{const score=headerScore(row);if(score>bestScore){bestScore=score;header=row}});
+   if(header&&bestScore>=3&&headerRules.fullName.test(headerText(header))&&headerRules.phone.test(headerText(header))){
+    const centers={};
+    Object.keys(headerRules).forEach(key=>{
+     const found=header.words.filter(w=>headerRules[key].test(norm(w.text)));
+     if(found.length)centers[key]=found.reduce((sum,w)=>sum+w.cx,0)/found.length;
+    });
+    const order=Object.keys(centers).sort((a,b)=>centers[a]-centers[b]);
+    const pageBox=source.match(/bbox\s+0\s+0\s+(\d+)\s+(\d+)/i);
+    const pageWidth=pageBox?Number(pageBox[1]):Math.max(...words.map(w=>w.x2))+medianHeight*3;
+    const bounds={};
+    order.forEach((key,index)=>{
+     const x=centers[key],prev=index?centers[order[index-1]]:null,next=index<order.length-1?centers[order[index+1]]:null;
+     bounds[key]={left:prev===null?0:(prev+x)/2,right:next===null?pageWidth:(x+next)/2};
+    });
+    const getCell=(row,key)=>row.words.filter(w=>bounds[key]&&w.cx>=bounds[key].left&&w.cx<bounds[key].right);
+    const textCell=(cell,minConfidence=60,rtl=false)=>cell.filter(w=>w.conf>=minConfidence).sort((a,b)=>rtl?b.cx-a.cx:a.cx-b.cx).map(w=>w.text).join(' ').trim();
+    const numberCell=cell=>{
+     const text=westernDigits(textCell(cell,48,false)).replace(/[٬،]/g,'.').replace(/,/g,'.').replace(/[^\d.-]/g,'');
+     const found=text.match(/-?\d{1,10}(?:\.\d{1,2})?/);
+     if(!found)return '';
+     const n=Number(found[0]);return Number.isFinite(n)&&Math.abs(n)<=1e12?String(Math.round(n*100)/100):'';
+    };
+    const candidates=[];
+    rows.filter(row=>row!==header&&row.cy>header.cy+medianHeight*1.25).forEach(row=>{
+     const nameWords=getCell(row,'fullName').filter(w=>w.conf>=62&&/[\u0600-\u06ff]/.test(w.text)&&/[^\W\d_]/u.test(w.text));
+     const fullName=nameWords.sort((a,b)=>b.cx-a.cx).map(w=>w.text.replace(/[^\u0600-\u06ffA-Za-z'()-]/g,'')).filter(Boolean).join(' ').replace(/\s+/g,' ').trim();
+     const phoneText=westernDigits(textCell(getCell(row,'phone'),48,false)),digits=phoneText.replace(/\D/g,'');
+     const phoneMatch=digits.match(/(?:970)?0?5[69]\d{7}/);let phone=phoneMatch?phoneMatch[0]:'';
+     if(phone.startsWith('970'))phone=phone.slice(3);
+     const addressWords=getCell(row,'address').filter(w=>w.conf>=58);
+     let address=textCell(addressWords,58,true).replace(/[^\u0600-\u06ffa-z0-9\s.-]/gi,' ').replace(/\s+/g,' ').trim();
+     if(address.length>80||/^[\d.,-]+$/.test(address))address='';
+     const accumulated=numberCell(getCell(row,'accumulated')),amount=numberCell(getCell(row,'amount')),required=numberCell(getCell(row,'required'));
+     const used=[...nameWords,...getCell(row,'phone').filter(w=>w.conf>=48),...addressWords,...getCell(row,'accumulated').filter(w=>w.conf>=48),...getCell(row,'amount').filter(w=>w.conf>=48),...getCell(row,'required').filter(w=>w.conf>=48)];
+     const rowConfidence=used.length?Math.round(used.reduce((sum,w)=>sum+w.conf,0)/used.length):0;
+     if(fullName.length>=3&&phone.length>=9){
+      candidates.push({raw:[fullName,phone,address,accumulated,amount,required].filter(Boolean).join(' | '),fullName:fullName.slice(0,160),phone,address:address.slice(0,500),amount:amount||'0',accumulated:accumulated||'0',required,status:'active',confidence:rowConfidence,include:rowConfidence>=68});
+     }
+    });
+    if(candidates.length)return candidates;
+   }
+  }
+ }
+ const lines=source.replace(/\r/g,'\n').split(/\n+/).map(x=>x.trim()).filter(x=>x.length>=2).slice(0,300);
  return lines.map(line=>{
-  const normalized=westernDigits(line).replace(/[|¦]/g,' ');
-  const phonePattern=/(?:\+?970[\s-]?)?0?5[69][\s-]?\d{3}[\s-]?\d{4}/;
-  const phoneMatch=normalized.match(phonePattern);
-  const phone=phoneMatch?phoneMatch[0].replace(/[\s-]+/g,''):'';
-  const status=/مفصول|فصل|مقطوع|disconnected/i.test(normalized)?'disconnected':'active';
-  const columns=normalized.split(/\t+|\s{2,}/).map(x=>x.trim()).filter(Boolean);
-  const values=[];
-  let fullName='',address='';
+  const normalized=westernDigits(line).replace(/[|¦]/g,' '),phonePattern=/(?:\+?970[\s-]?)?0?5[69][\s-]?\d{3}[\s-]?\d{4}/,phoneMatch=normalized.match(phonePattern);
+  const phone=phoneMatch?phoneMatch[0].replace(/[\s-]+/g,''):'',status=/مفصول|فصل|مقطوع|disconnected/i.test(normalized)?'disconnected':'active';
+  const columns=normalized.split(/\t+|\s{2,}/).map(x=>x.trim()).filter(Boolean),values=[];let fullName='',address='';
   if(columns.length>1){
    const textColumns=columns.filter(column=>{
     if(phonePattern.test(column)||/مفصول|فصل|مقطوع|disconnected/i.test(column))return false;
-    if(/^\d+(?:[.,]\d{1,2})?$/.test(column)) { values.push(column);return false }
+    if(/^-?\d+(?:[.,]\d{1,2})?$/.test(column)){values.push(column);return false}
     return /[^\d\s.,-]/.test(column)
    });
-   fullName=(textColumns[0]||'').replace(/\s+/g,' ').trim();
-   address=textColumns.slice(1).join(' ').slice(0,500);
+   fullName=(textColumns[0]||'').replace(/\s+/g,' ').trim();address=textColumns.slice(1).join(' ').slice(0,500);
   }else{
-   let remaining=normalized;
-   if(phoneMatch)remaining=remaining.replace(phoneMatch[0],' ');
+   let remaining=normalized;if(phoneMatch)remaining=remaining.replace(phoneMatch[0],' ');
    remaining=remaining.replace(/مفصول|فصل|مقطوع|disconnected/ig,' ');
-   remaining=remaining.replace(/(^|[^\d])(\d{1,9}(?:[.,]\d{1,2})?)(?=$|[^\d])/g,(all,prefix,value)=>{
-    values.push(value);return prefix+' '
-   });
+   remaining=remaining.replace(/(^|[^\d])(-?\d{1,9}(?:[.,]\d{1,2})?)(?=$|[^\d])/g,(all,prefix,value)=>{values.push(value);return prefix+' '});
    fullName=remaining.replace(/[,:;،؛|]+/g,' ').replace(/\s+/g,' ').trim();
   }
-  const money=value=>{let n=Number(String(value||'').replace(/,/g,''));return Number.isFinite(n)&&n>=0&&n<=1e12?String(Math.round(n*100)/100):'0'};
-  return {raw:line,fullName:fullName.slice(0,160),phone,address,amount:money(values[0]),accumulated:money(values[1]),status,include:fullName.length>=2&&!!phone&&!/^(الاسم|اسم المشترك|رقم الجوال|العنوان|المبلغ|name|phone)(\s|$)/i.test(fullName)}
+  const money=value=>{let n=Number(String(value||'').replace(/,/g,'.'));return Number.isFinite(n)&&Math.abs(n)<=1e12?String(Math.round(n*100)/100):'0'};
+  return {raw:line,fullName:fullName.slice(0,160),phone,address,amount:money(values[1]||values[0]),accumulated:money(values[0]),required:money(values[2]),status,confidence:0,include:fullName.length>=2&&!!phone&&!/^(الاسم|اسم المشترك|رقم الجوال|العنوان|name|phone)(\s|$)/i.test(fullName)}
  }).filter(x=>x.raw)
 }
 function closeSubscriberOcrReview(){
  const modal=document.getElementById('subscriberOcrModal');if(modal)modal.remove();
 }
 function renderSubscriberOcrReview(text,confidence){
- const rows=subscriberOcrCandidates.map((c,i)=>'<article class="ocr-review-item"><label class="ocr-select"><input id="ocrInclude'+i+'" type="checkbox" '+(c.include?'checked':'')+'><b>'+t('scanOriginalLine')+' '+(i+1)+'</b></label><small class="ocr-raw">'+esc(c.raw)+'</small><label class="field">'+t('fullName')+'</label><input id="ocrName'+i+'" maxlength="160" value="'+esc(c.fullName)+'"><label class="field">'+t('phone')+'</label><input id="ocrPhone'+i+'" type="tel" maxlength="60" value="'+esc(c.phone)+'"><label class="field">'+t('address')+'</label><input id="ocrAddress'+i+'" maxlength="500" value="'+esc(c.address)+'"><div class="form-grid"><div><label class="field">'+t('amount')+'</label><input id="ocrAmount'+i+'" type="number" min="0" step="0.01" value="'+esc(c.amount)+'"></div><div><label class="field">'+t('accumulated')+'</label><input id="ocrAccumulated'+i+'" type="number" min="0" step="0.01" value="'+esc(c.accumulated)+'"></div><div class="subscriber-field-wide"><label class="field">'+t('powerStatus')+'</label><select id="ocrStatus'+i+'"><option value="active" '+(c.status==='active'?'selected':'')+'>'+t('activeStatus')+'</option><option value="disconnected" '+(c.status==='disconnected'?'selected':'')+'>'+t('disconnected')+'</option></select></div></div></article>').join('');
+  const rows=subscriberOcrCandidates.map((c,i)=>'<article class="ocr-review-item"><label class="ocr-select"><input id="ocrInclude'+i+'" type="checkbox" '+(c.include?'checked':'')+'><b>'+t('scanOriginalLine')+' '+(i+1)+'</b></label><small class="ocr-raw">'+esc(c.raw)+'</small><label class="field">'+t('fullName')+'</label><input id="ocrName'+i+'" maxlength="160" value="'+esc(c.fullName)+'"><label class="field">'+t('phone')+'</label><input id="ocrPhone'+i+'" type="tel" maxlength="60" value="'+esc(c.phone)+'"><label class="field">'+t('address')+'</label><input id="ocrAddress'+i+'" maxlength="500" value="'+esc(c.address)+'"><div class="form-grid"><div><label class="field">'+t('amount')+'</label><input id="ocrAmount'+i+'" type="number" min="0" step="0.01" value="'+esc(c.amount)+'"></div><div><label class="field">'+t('accumulated')+'</label><input id="ocrAccumulated'+i+'" type="number" min="-1000000000000" step="0.01" value="'+esc(c.accumulated)+'"></div><div><label class="field">'+t('requiredItems')+'</label><input id="ocrRequired'+i+'" type="text" maxlength="1200" value="'+esc(c.required||'')+'"></div><div class="subscriber-field-wide"><label class="field">'+t('powerStatus')+'</label><select id="ocrStatus'+i+'"><option value="active" '+(c.status==='active'?'selected':'')+'>'+t('activeStatus')+'</option><option value="disconnected" '+(c.status==='disconnected'?'selected':'')+'>'+t('disconnected')+'</option></select></div></div></article>').join('');
  const modal=document.createElement('div');modal.id='subscriberOcrModal';modal.className='modal-backdrop';
  modal.innerHTML='<div class="modal-panel ocr-review-panel"><h2>'+t('scanTitle')+'</h2><p class="hint">'+t('scanHint')+'</p><p class="badge">'+t('scanConfidence')+': '+Math.max(0,Math.min(100,Number(confidence)||0))+'%</p><div class="ocr-review-list">'+rows+'</div><div class="toolbar"><button class="primary" onclick="addSubscriberOcrCandidates()">'+t('scanAdd')+'</button><button onclick="closeSubscriberOcrReview()">'+t('scanCancel')+'</button></div></div>';
  app.appendChild(modal)
@@ -437,10 +501,11 @@ function addSubscriberOcrCandidates(){
   const address=document.getElementById('ocrAddress'+i).value.trim();
   const amount=Number(document.getElementById('ocrAmount'+i).value||0);
   const accumulated=Number(document.getElementById('ocrAccumulated'+i).value||0);
+  const required=document.getElementById('ocrRequired'+i).value.trim().slice(0,1200);
   const status=document.getElementById('ocrStatus'+i).value==='disconnected'?'disconnected':'active';
   if(!fullName){alert(t('requiredName'));return}
-  if(!Number.isFinite(amount)||amount<0||amount>1e12||!Number.isFinite(accumulated)||accumulated<0||accumulated>1e12){alert(t('invalidAmount'));return}
-  selected.push({fullName,phone,address,amount:Math.round(amount*100)/100,accumulated:Math.round(accumulated*100)/100,status})
+  if(!Number.isFinite(amount)||amount<0||amount>1e12||!Number.isFinite(accumulated)||Math.abs(accumulated)>1e12){alert(t('invalidAmount'));return}
+  selected.push({fullName,phone,address,amount:Math.round(amount*100)/100,accumulated:Math.round(accumulated*100)/100,required,status})
  }
  if(!selected.length){closeSubscriberOcrReview();return}
  const existingPhones=new Set(data.subscribers.map(c=>westernDigits(c.phone).replace(/\D/g,'')).filter(Boolean));
