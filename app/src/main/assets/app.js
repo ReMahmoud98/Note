@@ -357,7 +357,7 @@ function deleteSubscriber(id){if(!confirm(t('deleteSubscriberAsk')))return;data.
 function setSubscriberFilter(value){subscriberFilter=value;subscribers()}
 function dialSubscriber(id){
  const record=data.subscribers.find(x=>x.id===id);if(!record||!record.phone)return;
- if(window.NoteDevice&&NoteDevice.dialNumber)NoteDevice.dialNumber(westernDigits(record.phone));
+ if(window.NoteDevice&&NoteDevice.dialNumber)NoteDevice.dialNumber(westernDigits(record.phone).replace(/[^0-9+*#]/g,''));
 }
 function captureSubscriberScan(){
  if(window.NoteDevice&&NoteDevice.captureSubscriberScan)NoteDevice.captureSubscriberScan();
