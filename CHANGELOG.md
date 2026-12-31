@@ -44,7 +44,7 @@
 - Embedded JavaScript syntax check passed; Android Lint passed.
 - Android unit-test task completed with `NO-SOURCE` because no unit-test source files are currently defined.
 - APK artifact `Note-debug-apk` was uploaded successfully; physical-device/emulator runtime testing remains outstanding.
-- APK workflow has been restored to manual-only operation.
+- At that milestone the APK workflow was manual-only; the current workflow also runs on pushes to `main`.
 
 ## 0.1.0 — Initial development milestone
 
