@@ -6,7 +6,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-app
 </style></head><body><main id="app"></main><script>
 const app=document.getElementById('app');
 const defaults={version:2,lang:'ar',dark:false,fontSize:16,accent:'#176c5a',sort:'new',notes:[]};
-let storageDb=null;
+let storageDb=null,storageReady=false;
 function normalizeData(source){
  let d=Object.assign({},defaults,source&&typeof source==='object'?source:{});
  d.lang=d.lang==='en'?'en':'ar';d.dark=!!d.dark;
@@ -42,10 +42,10 @@ function persist(){
  }catch(e){try{localStorage.setItem('note.v1',JSON.stringify(data));return true}catch(ignore){alert(t('error'));return false}}
 }
 function initStore(){
- if(!('indexedDB' in window)){render();return}
- let req;try{req=indexedDB.open('NoteLocalStore',1)}catch(e){render();return}
+ if(!('indexedDB' in window)){storageReady=true;render();tryOpenPendingReminder();return}
+ let req;try{req=indexedDB.open('NoteLocalStore',1)}catch(e){storageReady=true;render();tryOpenPendingReminder();return}
  req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('state'))req.result.createObjectStore('state')};
- req.onerror=()=>render();
+ req.onerror=()=>{storageReady=true;render();tryOpenPendingReminder()};
  req.onsuccess=()=>{
   storageDb=req.result;
   try{
@@ -54,10 +54,10 @@ function initStore(){
     if(get.result&&Array.isArray(get.result.notes))data=normalizeData(get.result);
     const write=storageDb.transaction('state','readwrite');write.objectStore('state').put(data,'app');
     try{localStorage.removeItem('note.v1')}catch(e){}
-    render()
+    storageReady=true;render();tryOpenPendingReminder()
    };
-   get.onerror=()=>render()
-  }catch(e){render()}
+   get.onerror=()=>{storageReady=true;render();tryOpenPendingReminder()}
+  }catch(e){storageReady=true;render();tryOpenPendingReminder()}
  }
 }
 function syncNativeReminders(){
@@ -76,9 +76,9 @@ function style(){document.documentElement.lang=data.lang;document.documentElemen
 function btn(label,action,cls=''){return '<button class="'+cls+'" onclick="'+action+'">'+esc(t(label))+'</button>'}
 function render(){syncNativeReminders();style();if(!unlocked)return lockScreen();if(view==='edit')return editor();if(view==='settings')return settings();if(view==='calendar')return calendar();home()}
 function lockScreen(){let bio=window.NoteDevice&&NoteDevice.hasPin&&NoteDevice.hasPin();app.innerHTML='<section class="lock"><div class="lock-mark">✦</div><h1>'+t('app')+'</h1><p>'+t('pinEnter')+'</p><input id="unlockPin" type="password" inputmode="numeric" maxlength="12" autocomplete="off"><p id="lockError" class="danger"></p><button class="primary" onclick="unlockApp()">'+(data.lang==='ar'?'فتح التطبيق':'Unlock')+'</button>'+(bio?'<p><button onclick="startBiometric()">'+t('biometric')+'</button></p>':'')+'</section>';document.getElementById('unlockPin').focus();document.getElementById('unlockPin').onkeydown=e=>{if(e.key==='Enter')unlockApp()}}
-function unlockApp(){let p=document.getElementById('unlockPin').value;if(window.NoteDevice&&NoteDevice.verifyPin&&NoteDevice.verifyPin(p)){unlocked=true;render()}else document.getElementById('lockError').textContent=t('pinWrong')}
+function unlockApp(){let p=document.getElementById('unlockPin').value;if(window.NoteDevice&&NoteDevice.verifyPin&&NoteDevice.verifyPin(p)){unlocked=true;tryOpenPendingReminder();if(!window.pendingReminderNoteId)render()}else document.getElementById('lockError').textContent=t('pinWrong')}
 function startBiometric(){if(window.NoteDevice&&NoteDevice.biometricUnlock)NoteDevice.biometricUnlock()}
-window.onBiometricResult=function(ok){if(ok){unlocked=true;render()}else{let e=document.getElementById('lockError');if(e)e.textContent=t('biometricUnavailable')}};
+window.onBiometricResult=function(ok){if(ok){unlocked=true;tryOpenPendingReminder();if(!window.pendingReminderNoteId)render()}else{let e=document.getElementById('lockError');if(e)e.textContent=t('biometricUnavailable')}};
 function dateKey(value){if(!value)return '';let d=new Date(value);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function openCalendarDay(key){filter='day:'+key;view='home';render()}
 function moveCalendarMonth(delta){calCursor=new Date(calCursor.getFullYear(),calCursor.getMonth()+delta,1);calendar()}
@@ -123,6 +123,8 @@ function createNote(template){
  data.notes.push(n);draft=n;view='edit';persist();render()
 }
 function openNote(id){draft=data.notes.find(n=>n.id===id);if(draft){view='edit';render()}}
+function openNoteFromReminder(id){if(!storageReady||!unlocked){window.pendingReminderNoteId=id;if(storageReady)render();return}let note=data.notes.find(n=>n.id===id&&!n.deleted);if(note){window.pendingReminderNoteId=null;draft=note;view='edit';render()}else window.pendingReminderNoteId=null}
+function tryOpenPendingReminder(){if(!storageReady||!unlocked||!window.pendingReminderNoteId)return;let id=window.pendingReminderNoteId;window.pendingReminderNoteId=null;openNoteFromReminder(id)}
 function save(skipReminderSchedule=false){draft.updated=Date.now();persist();if(!skipReminderSchedule&&draft.reminder>Date.now()&&window.NoteDevice&&NoteDevice.scheduleReminder&&(!NoteDevice.notificationsEnabled||NoteDevice.notificationsEnabled()))NoteDevice.scheduleReminder(draft.id,draft.title||t('untitled'),(draft.body|| (draft.tasks||[]).map(x=>x.text).join(', ')).slice(0,120),draft.reminder,draft.repeat||'none');let s=document.getElementById('saveStatus');if(s)s.textContent=t('saved')}
 function editorBack(){if(recording){stopAudio();return}view='home';render()}
 function editor(){let n=draft;
