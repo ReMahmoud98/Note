@@ -1,5 +1,7 @@
 plugins { id 'com.android.application' }
 
+def generatedOcrAssets = layout.buildDirectory.dir('generated/ocr-assets')
+
 android {
     namespace 'com.note.journal'
     compileSdk 35
@@ -8,8 +10,8 @@ android {
         applicationId 'com.note.journal'
         minSdk 26
         targetSdk 35
-        versionCode 3
-        versionName '1.2.0'
+        versionCode 4
+        versionName '1.3.0'
     }
 
     def hasReleaseKey = ['NOTE_KEYSTORE_PATH', 'NOTE_KEYSTORE_PASSWORD', 'NOTE_KEY_ALIAS', 'NOTE_KEY_PASSWORD'].every { System.getenv(it)?.trim() }
@@ -29,6 +31,12 @@ android {
         release {
             if (hasReleaseKey) signingConfig signingConfigs.noteRelease
             minifyEnabled false
+        }
+    }
+
+    sourceSets {
+        main {
+            assets.srcDir(generatedOcrAssets)
         }
     }
 
@@ -56,6 +64,43 @@ dependencies {
     implementation 'androidx.biometric:biometric:1.1.0'
     implementation 'androidx.fragment:fragment:1.6.2'
     implementation 'androidx.webkit:webkit:1.11.0'
+    implementation 'cz.adaptech.tesseract4android:tesseract4android:4.9.0'
 
     testImplementation 'junit:junit:4.13.2'
+}
+
+/*
+ * The Arabic OCR model is downloaded at build time and packaged in the APK.
+ * Recognition then runs offline on-device; customer images are never uploaded.
+ */
+tasks.register('downloadArabicOcrModel') {
+    def modelFile = generatedOcrAssets.get().file('tessdata/ara.traineddata').asFile
+    outputs.file(modelFile)
+    doLast {
+        if (!modelFile.exists() || modelFile.length() < 500000L || modelFile.length() > 5000000L) {
+            modelFile.parentFile.mkdirs()
+            def temporaryFile = new File(modelFile.parentFile, 'ara.traineddata.download')
+            temporaryFile.delete()
+            def connection = new URL('https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/ara.traineddata').openConnection()
+            connection.connectTimeout = 20000
+            connection.readTimeout = 90000
+            connection.setRequestProperty('User-Agent', 'Note-Android-Build')
+            connection.inputStream.withCloseable { input ->
+                temporaryFile.withOutputStream { output -> input.transferTo(output) }
+            }
+            if (temporaryFile.length() < 500000L || temporaryFile.length() > 5000000L) {
+                temporaryFile.delete()
+                throw new GradleException('Downloaded Arabic OCR model has an unexpected size')
+            }
+            if (modelFile.exists()) modelFile.delete()
+            if (!temporaryFile.renameTo(modelFile)) {
+                temporaryFile.delete()
+                throw new GradleException('Could not install the Arabic OCR model into generated assets')
+            }
+        }
+    }
+}
+
+tasks.named('preBuild').configure {
+    dependsOn('downloadArabicOcrModel')
 }
