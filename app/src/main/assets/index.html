@@ -355,13 +355,14 @@ async function restoreBackupFromFile(file,recovery=false){
   if(!imported)return false;
   if(!Array.isArray(imported.notes)||!imported.notes.every(n=>n&&typeof n==='object'))throw new Error('invalid backup');
   if(!confirm(t('importWarn')))return false;
-  if(window.NoteDevice){
-   if(NoteDevice.cancelAllReminders)NoteDevice.cancelAllReminders();
-   else data.notes.filter(n=>n.reminder).forEach(n=>NoteDevice.cancelReminder(n.id));
-  }
+  const previousData=data;
   if(recovery&&window.NoteDevice&&NoteDevice.resetDataKey&&!NoteDevice.resetDataKey())throw new Error('data key reset failed');
   data=normalizeData(imported);storageFailure=false;storageReady=true;
-  if(!persist()){storageFailure=!!recovery;render();return false}
+  if(!persist()){data=previousData;storageFailure=!!recovery;render();return false}
+  if(window.NoteDevice){
+   if(NoteDevice.cancelAllReminders)NoteDevice.cancelAllReminders();
+   else previousData.notes.filter(n=>n.reminder).forEach(n=>NoteDevice.cancelReminder(n.id));
+  }
   view='home';render();scheduleRestoredReminders();tryOpenPendingReminder();return true;
  }catch(err){
   const msg=err&&err.message==='crypto unavailable'?t('cryptoUnavailable'):(err&&['invalid backup','backup too large','Invalid backup'].includes(err.message)?t('storageFileBad'):t('backupWrongPassword'));
