@@ -412,7 +412,7 @@ function parseSubscriberOcrText(raw){
   }
   if(words.length>=12){
    const heights=words.map(w=>w.h).sort((a,b)=>a-b),medianHeight=heights[Math.floor(heights.length/2)]||14;
-   const tolerance=Math.max(8,medianHeight*.82),rows=[];
+   const tolerance=Math.max(10,medianHeight*1.55),rows=[];
    words.sort((a,b)=>a.cy-b.cy||b.cx-a.cx).forEach(w=>{
     let row=rows[rows.length-1];
     if(!row||Math.abs(row.cy-w.cy)>tolerance){row={cy:w.cy,words:[]};rows.push(row)}
