@@ -13,7 +13,8 @@ An offline-first Android productivity notebook with Arabic and English interface
 - Reminder permissions are checked before scheduling; saved reminders are re-armed when permission is later enabled, and monthly repeats retain their intended day across short months.
 - Notes, daily journal entries, and task lists.
 - Separate notebooks with multiple ordered pages, paper-style writing area, autosave, text export, and PDF printing.
-- Subscriber register for field electricity-service work: each record includes full name, address, mobile number, amount, accumulated balance, active/disconnected status, required work/items, and free-form notes. Both new fields are searchable, editable, included in encrypted backups, and exported to CSV.
+- Subscriber register for field electricity-service work with responsive mobile cards, searchable records, direct dialer links, active/disconnected status, amounts, accumulated balances, required work/items, notes, and CSV export.
+- Scan a printed Arabic subscriber ledger using the camera or image picker. Arabic OCR runs on-device using a packaged Tesseract language model; extracted rows are editable suggestions and require review before saving. Duplicate phone numbers are skipped during import.
 - Starter templates for blank notes, daily journals, meetings, study notes, ideas, and tasks.
 - Automatic local saving in IndexedDB, plus migration from the earlier localStorage store, served from a secure local HTTPS origin via WebViewAssetLoader.
 - Local database encryption at rest using AES-GCM with an Android Keystore-managed key; a protected recovery screen avoids overwriting data when decryption fails.
@@ -47,7 +48,8 @@ An offline-first Android productivity notebook with Arabic and English interface
 - `app/src/main/assets/index.html`: lightweight app shell and restrictive offline Content Security Policy.
 - `app/src/main/assets/app.css`: responsive themes, layouts, and shared component styles.
 - `app/src/main/assets/app.js`: bilingual UI, editor, templates, navigation, and local data layer.
-- `app/src/main/java/com/note/journal/MainActivity.java`: Android WebView host and native integrations.
+- `app/src/main/java/com/note/journal/MainActivity.java`: Android WebView host, dialer/camera integration, and on-device Arabic OCR.
+- `app/src/main/res/xml/note_file_paths.xml`: private cache access for camera scans.
 - `app/src/main/java/com/note/journal/ReminderReceiver.java`: notification delivery and reboot recovery.
 - `app/src/main/java/com/note/journal/ReminderSchedule.java`: shared recurrence rules for reminders.
 - `app/src/test/java/com/note/journal/ReminderScheduleTest.java`: reminder recurrence unit tests.
@@ -59,15 +61,20 @@ An offline-first Android productivity notebook with Arabic and English interface
 - JDK 17.
 - Android Gradle Plugin 8.7.3 and Gradle 8.9.
 - AndroidX WebKit asset loading keeps the offline UI on a stable local HTTPS origin.
-- Network access on first Gradle sync to resolve AndroidX Biometric.
+- Network access during build to resolve AndroidX libraries and download the Arabic OCR model into the generated APK assets. Runtime OCR processing is local and does not upload the scanned page.
 
 Open the repository in Android Studio and sync the Gradle project. The GitHub Actions workflow validates embedded JavaScript, runs Node-based data/security tests, runs Android/JUnit unit tests, runs Android Lint, builds and verifies an APK, and uploads the artifact. It runs on pushes to `main` and can also be started manually. To create repeatable signed updates, configure the repository Actions secrets `NOTE_KEYSTORE_BASE64`, `NOTE_KEYSTORE_PASSWORD`, `NOTE_KEY_ALIAS`, and `NOTE_KEY_PASSWORD`; the workflow then builds a signed release APK. Without these secrets it creates a debug APK, which is for development only. CI does not replace installation and smoke testing on a physical device or emulator.
 
 ## App package and signing
-- The Android package ID remains `com.note.journal`; version 1.2.0 uses versionCode 3.
+- The Android package ID remains `com.note.journal`; version 1.3.0 uses versionCode 4.
 - The previously issued 1.1.0 APK was signed by a temporary GitHub-runner debug key whose private keystore was not retained. Android cannot accept a differently signed APK as an in-place update, and the private key cannot be recovered from the APK certificate.
 - For the one-time move from that 1.1.0 APK, export an encrypted backup, uninstall the old app, install the new APK, then restore the backup inside Note. Notebook, subscriber, and note data are included in the encrypted backup; the app PIN is not.
 - For future upgrades, create and keep a private release keystore securely, encode it as Base64 into `NOTE_KEYSTORE_BASE64`, and add its password and alias in the other three GitHub Actions secrets above. Never commit the keystore or its passwords to the repository.
+
+## Subscriber scan accuracy
+- The OCR model is intended for printed Arabic text. Handwritten entries, ruled tables, stamps, blurred photos, and tight columns may be misread.
+- Every recognized record is shown in an editable review screen before it can be added. Names, phone numbers, addresses, amounts, accumulated balances, and status should be checked against the paper register.
+- Scanned images are processed locally and are not uploaded by the app. The temporary camera image is stored in the app's private cache and deleted after recognition.
 
 ## Data and privacy
 - Notes and attachments are stored locally in the app's private WebView storage.
