@@ -17,6 +17,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
+import android.speech.RecognizerIntent;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
@@ -43,6 +44,7 @@ public class MainActivity extends FragmentActivity {
     private static final int REQ_NOTIFICATIONS = 4103;
     private static final int REQ_FILE = 4104;
     private static final int REQ_EXPORT = 4105;
+    private static final int REQ_DICTATION = 4106;
     private static final String CHANNEL_ID = "note_reminders";
     private WebView web;
     private MediaRecorder recorder;
@@ -110,6 +112,24 @@ public class MainActivity extends FragmentActivity {
                 intent.setType("text/plain");
                 intent.putExtra(Intent.EXTRA_TEXT, text == null ? "" : text);
                 startActivity(Intent.createChooser(intent, "Note"));
+            });
+        }
+
+        @JavascriptInterface public void startDictation(String language) {
+            runOnUiThread(() -> {
+                try {
+                    Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                    intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                    String locale = "en".equals(language) ? "en-US" : "ar-PS";
+                    intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, locale);
+                    intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, locale);
+                    intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Note");
+                    pickerInProgress = true;
+                    startActivityForResult(intent, REQ_DICTATION);
+                } catch (Exception e) {
+                    pickerInProgress = false;
+                    runJs("window.onDictationResult && window.onDictationResult(null)");
+                }
             });
         }
 
@@ -382,6 +402,16 @@ public class MainActivity extends FragmentActivity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent result) {
         super.onActivityResult(requestCode, resultCode, result);
+        if (requestCode == REQ_DICTATION) {
+            pickerInProgress = false;
+            String spoken = null;
+            if (resultCode == RESULT_OK && result != null) {
+                java.util.ArrayList<String> matches = result.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+                if (matches != null && !matches.isEmpty()) spoken = matches.get(0);
+            }
+            runJs("window.onDictationResult && window.onDictationResult(" + org.json.JSONObject.quote(spoken) + ")");
+            return;
+        }
         if (requestCode == REQ_EXPORT) {
             pickerInProgress = false;
             boolean saved = false;
