@@ -11,7 +11,6 @@ import android.content.SharedPreferences;
 import android.os.Build;
 import android.util.Base64;
 import java.nio.charset.StandardCharsets;
-import java.util.Calendar;
 import java.util.Map;
 
 public class ReminderReceiver extends BroadcastReceiver {
@@ -65,40 +64,6 @@ public class ReminderReceiver extends BroadcastReceiver {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit().remove(id).apply();
         }
-    }
-
-    private String validRepeat(String repeat) {
-        return "daily".equals(repeat) || "weekly".equals(repeat) || "monthly".equals(repeat)
-            ? repeat : "none";
-    }
-
-    private int dayOfMonth(long millis) {
-        Calendar calendar = Calendar.getInstance();
-        calendar.setTimeInMillis(millis);
-        return calendar.get(Calendar.DAY_OF_MONTH);
-    }
-
-    private long nextOccurrence(long baseMillis, String repeat, int preferredDay, long now) {
-        Calendar calendar = Calendar.getInstance();
-        calendar.setTimeInMillis(baseMillis);
-        if (preferredDay < 1 || preferredDay > 31) preferredDay = calendar.get(Calendar.DAY_OF_MONTH);
-        int guard = 0;
-        while (calendar.getTimeInMillis() <= now && guard++ < 12000) {
-            if ("daily".equals(repeat)) {
-                calendar.add(Calendar.DAY_OF_YEAR, 1);
-            } else if ("weekly".equals(repeat)) {
-                calendar.add(Calendar.WEEK_OF_YEAR, 1);
-            } else if ("monthly".equals(repeat)) {
-                calendar.set(Calendar.DAY_OF_MONTH, 1);
-                calendar.add(Calendar.MONTH, 1);
-                int lastDay = calendar.getActualMaximum(Calendar.DAY_OF_MONTH);
-                calendar.set(Calendar.DAY_OF_MONTH, Math.min(preferredDay, lastDay));
-            } else {
-                return 0L;
-            }
-        }
-        long next = calendar.getTimeInMillis();
-        return next > now ? next : 0L;
     }
 
     private void scheduleNext(Context context, String id, String title, String message,
