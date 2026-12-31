@@ -12,6 +12,7 @@ An offline-first Android productivity notebook with Arabic and English interface
 - Starter templates for blank notes, daily journals, meetings, study notes, ideas, and tasks.
 - Automatic local saving in IndexedDB, plus migration from the earlier localStorage store, served from a secure local HTTPS origin via WebViewAssetLoader.
 - Local database encryption at rest using AES-GCM with an Android Keystore-managed key; a protected recovery screen avoids overwriting data when decryption fails.
+- Legacy unencrypted localStorage data is migrated into encrypted IndexedDB storage on first successful open.
 - Debounced autosave with a final flush when Android backgrounds the app.
 - Search across titles, text, categories, and task items.
 - Category chips, pinned notes, favorites, archive, trash, and permanent deletion.
@@ -24,6 +25,7 @@ An offline-first Android productivity notebook with Arabic and English interface
 - Arabic/English speech-to-text input through the device's speech recognizer.
 - A touch drawing pad that saves sketches as note attachments.
 - Android print flow for printing or saving a note as PDF.
+- Receive shared text from Android Sharesheet as a new note.
 - Share notes, export individual plain-text files, and export the full notebook as a single text file.
 - Print one note or the complete notebook to PDF using Android's print service.
 - Save and import JSON backup files through Android's document picker.
