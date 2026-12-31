@@ -15,6 +15,8 @@ An offline-first Android productivity notebook with Arabic and English interface
 - Upcoming reminders delivered by Android notifications, with recovery after device reboot.
 - Photo attachments resized on-device.
 - Voice recordings attached to notes.
+- Arabic/English speech-to-text input through the device's speech recognizer.
+- A touch drawing pad that saves sketches as note attachments.
 - Android print flow for printing or saving a note as PDF.
 - Share notes and export plain-text files.
 - Save and import JSON backup files through Android's document picker.
