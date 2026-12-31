@@ -25,7 +25,7 @@ const defaults = between("const defaults=", ";\nlet storageDb") + ";";
 const normalizeData = between("function normalizeData(source){", "\nlet storageFailure");
 const csvCell = between("function csvCell(value){", "\nfunction exportTasksCsv");
 const backupHelpers = between("function bytesToBase64(bytes){", "\nfunction askBackupPassword");
-const initStore = between("function initStore(){", "\nlet storageFailure");
+const initStore = between("function initStore(){", "\nfunction syncNativeReminders");
 assert.ok(initStore.indexOf("write.oncomplete") < initStore.indexOf("localStorage.removeItem('note.v1')"), "legacy data should only be deleted after the IndexedDB write completes");
 assert.match(initStore, /write\.onabort=fail/);
 
