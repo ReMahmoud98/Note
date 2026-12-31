@@ -4,9 +4,10 @@ An offline-first Android productivity notebook with Arabic and English interface
 
 ## Features in this version
 - Arabic RTL and English LTR with live language switching.
+- Monthly calendar with day-based note and reminder filtering.
 - Notes, daily journal entries, and task lists.
 - Starter templates for blank notes, daily journals, meetings, study notes, ideas, and tasks.
-- Automatic local saving in IndexedDB, plus migration from the earlier localStorage store.
+- Automatic local saving in IndexedDB, plus migration from the earlier localStorage store, served from a secure local HTTPS origin via WebViewAssetLoader.
 - Search across titles, text, categories, and task items.
 - Category chips, pinned notes, favorites, archive, trash, and permanent deletion.
 - Sorting by newest, oldest, or title.
@@ -20,8 +21,9 @@ An offline-first Android productivity notebook with Arabic and English interface
 - Android print flow for printing or saving a note as PDF.
 - Share notes and export plain-text files.
 - Save and import JSON backup files through Android's document picker.
-- Optional app PIN with salted PBKDF2-HMAC-SHA256 verification.
+- Optional app PIN with salted PBKDF2-HMAC-SHA256 verification, confirmation, current-PIN checks when changing/removing, attempt delays, and automatic lock on backgrounding.
 - Optional biometric or Android device-credential unlock when supported.
+- Native status and navigation bars follow the selected theme.
 
 ## Project structure
 - `app/src/main/assets/index.html`: bilingual UI, editor, templates, and local data layer.
