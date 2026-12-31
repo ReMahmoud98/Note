@@ -362,7 +362,7 @@ public class MainActivity extends FragmentActivity {
             String stored = getSharedPreferences("note_reminders", MODE_PRIVATE).getString(id, null);
             if (stored == null) return 0L;
             try {
-                String[] parts = stored.split("\\\\|", 4);
+                String[] parts = stored.split("\\|", 4);
                 return parts.length >= 3 ? Long.parseLong(parts[0]) : 0L;
             } catch (Exception e) { return 0L; }
         }
