@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0 — Subscriber details, new identity and update signing
+
+- Added dedicated “Required” and “Notes” fields to every subscriber record, with Arabic and English labels, search, edit, persistence, encrypted backup inclusion, and CSV export.
+- Kept older subscriber data compatible by migrating missing fields to empty values and limiting their lengths.
+- Reworked the launcher icon into a layered notebook-and-ribbon mark, with a matching Android 13 monochrome themed icon.
+- Increased tap targets and refined input, card, table, and form sizing and shapes.
+- Kept the package ID `com.note.journal`; versionCode is now 3 and versionName is 1.2.0.
+- Added secure persistent release-signing support through GitHub Actions secrets and APK signature verification.
+- The old 1.1.0 debug APK was signed using an ephemeral runner key; a one-time backup/uninstall/reinstall/restore transition is required, after which future upgrades must use the same configured signing keystore.
+
 ## 1.1.0 — UI, reliability and verification
 
 - Redesigned the mobile home screen and introduced a unified side drawer with active navigation states.
