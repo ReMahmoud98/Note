@@ -131,13 +131,20 @@ async function persistDurably(){
 }
 function initStore(){
  if(!('indexedDB' in window)){storageReady=true;render();tryOpenPendingReminder();return}
- let req;try{req=indexedDB.open('NoteLocalStore',1)}catch(e){storageFailure=true;storageReady=true;render();return}
+ let req;
+ try{req=indexedDB.open('NoteLocalStore',1)}catch(e){storageFailure=true;storageReady=true;render();return}
  req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('state'))req.result.createObjectStore('state')};
  req.onerror=()=>{storageFailure=true;storageReady=true;render()};
  req.onsuccess=()=>{
   storageDb=req.result;
+  let finished=false;
+  const fail=()=>{
+   if(finished)return;
+   finished=true;storageFailure=true;storageReady=true;render()
+  };
   try{
-   const tx=storageDb.transaction('state','readonly'),get=tx.objectStore('state').get('app');
+   const readTx=storageDb.transaction('state','readonly');
+   const get=readTx.objectStore('state').get('app');
    get.onsuccess=()=>{
     try{
      const stored=get.result;
@@ -150,18 +157,24 @@ function initStore(){
      }else if(!stored&&storageFailure){
       throw new Error('Cached local data could not be decrypted');
      }
-     storageFailure=false;
      const write=storageDb.transaction('state','readwrite');
      const encrypted=window.NoteDevice&&NoteDevice.encryptData?NoteDevice.encryptData(JSON.stringify(data)):null;
      if(window.NoteDevice&&NoteDevice.encryptData&&!encrypted)throw new Error('Unable to encrypt local notes');
      write.objectStore('state').put(encrypted?{sealed:true,version:1,payload:encrypted}:data,'app');
-     write.onerror=()=>{storageFailure=true;storageReady=true;render()};
-     try{localStorage.removeItem('note.v1')}catch(e){}
-     storageReady=true;render();tryOpenPendingReminder();
-    }catch(e){storageFailure=true;storageReady=true;render()}
+     write.oncomplete=()=>{
+      if(finished)return;
+      finished=true;
+      storageFailure=false;
+      try{localStorage.removeItem('note.v1')}catch(e){}
+      storageReady=true;render();tryOpenPendingReminder()
+     };
+     write.onerror=fail;
+     write.onabort=fail;
+    }catch(e){fail()}
    };
-   get.onerror=()=>{storageFailure=true;storageReady=true;render()}
-  }catch(e){storageFailure=true;storageReady=true;render()}
+   get.onerror=fail;
+   readTx.onabort=fail;
+  }catch(e){fail()}
  }
 }
 function syncNativeReminders(){
