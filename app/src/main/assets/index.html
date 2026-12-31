@@ -128,7 +128,7 @@ function storageRecoveryScreen(){
     if(NoteDevice.notificationsEnabled&&!NoteDevice.notificationsEnabled()){window.pendingImportedReminders=reminders;NoteDevice.requestNotifications()}
     else reminders.forEach(n=>NoteDevice.scheduleReminder(n.id,n.title||t('untitled'),(n.body||(n.tasks||[]).map(x=>x.text).join(', ')).slice(0,120),n.reminder,n.repeat||'none'))
    }
-   render();
+   render();tryOpenPendingReminder();
   }catch(err){alert(t('storageFileBad'))}
  };
 }
