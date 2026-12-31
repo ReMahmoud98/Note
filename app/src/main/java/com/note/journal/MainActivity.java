@@ -629,6 +629,7 @@ public class MainActivity extends FragmentActivity {
 
     @Override protected void onStop() {
         if (isRecording) finishRecorder();
+        runJs("window.flushPendingSave && window.flushPendingSave()");
         if (!pickerInProgress && web != null) {
             runJs("window.autoLock && window.autoLock()");
         }
