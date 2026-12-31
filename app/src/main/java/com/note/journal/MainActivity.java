@@ -32,6 +32,9 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.WebResourceResponse;
+import androidx.webkit.WebViewAssetLoader;
+import androidx.webkit.WebViewClientCompat;
 import android.print.PrintDocumentAdapter;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -50,6 +53,7 @@ public class MainActivity extends FragmentActivity {
     private static final int REQ_DICTATION = 4106;
     private static final String CHANNEL_ID = "note_reminders";
     private WebView web;
+    private WebViewAssetLoader assetLoader;
     private MediaRecorder recorder;
     private File recordingFile;
     private boolean isRecording = false;
@@ -69,9 +73,17 @@ public class MainActivity extends FragmentActivity {
         web.getSettings().setAllowContentAccess(true);
         web.getSettings().setBlockNetworkLoads(true);
         web.getSettings().setJavaScriptCanOpenWindowsAutomatically(false);
-        web.setWebViewClient(new WebViewClient() {
+        assetLoader = new WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+            .build();
+        web.setWebViewClient(new WebViewClientCompat() {
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return assetLoader.shouldInterceptRequest(request.getUrl());
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                return true;
+                Uri uri = request.getUrl();
+                return !("https".equals(uri.getScheme()) &&
+                    "appassets.androidplatform.net".equals(uri.getHost()));
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
@@ -92,7 +104,7 @@ public class MainActivity extends FragmentActivity {
         });
         web.addJavascriptInterface(new NoteBridge(), "NoteDevice");
         setContentView(web);
-        web.loadUrl("file:///android_asset/index.html");
+        web.loadUrl("https://appassets.androidplatform.net/assets/index.html");
     }
 
     private void createNotificationChannel() {
