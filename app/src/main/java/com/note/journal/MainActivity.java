@@ -46,7 +46,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.Calendar;
 import java.util.ArrayList;
 import java.security.SecureRandom;
 import java.security.KeyStore;
@@ -99,6 +98,9 @@ public class MainActivity extends FragmentActivity {
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(true);
         web.getSettings().setBlockNetworkLoads(true);
+        web.getSettings().setSafeBrowsingEnabled(true);
+        web.getSettings().setMediaPlaybackRequiresUserGesture(true);
+        WebView.setWebContentsDebuggingEnabled(false);
         web.getSettings().setJavaScriptCanOpenWindowsAutomatically(false);
         assetLoader = new WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
@@ -504,11 +506,10 @@ public class MainActivity extends FragmentActivity {
                 intent.putExtra("title", title == null ? "Note" : title);
                 intent.putExtra("message", message == null ? "" : message);
                 intent.putExtra("id", id);
-                intent.putExtra("repeat", validRepeat(repeat));
+                intent.putExtra("repeat", ReminderSchedule.validRepeat(repeat));
                 intent.putExtra("atMillis", atMillis);
-                Calendar reminderCalendar = Calendar.getInstance();
-                reminderCalendar.setTimeInMillis(atMillis);
-                intent.putExtra("repeatDay", reminderCalendar.get(Calendar.DAY_OF_MONTH));
+                int repeatDay = ReminderSchedule.dayOfMonth(atMillis);
+                intent.putExtra("repeatDay", repeatDay);
                 int requestCode = id.hashCode();
                 PendingIntent pending = PendingIntent.getBroadcast(
                     MainActivity.this, requestCode, intent,
@@ -519,7 +520,7 @@ public class MainActivity extends FragmentActivity {
                 String savedTitle = Base64.encodeToString((title == null ? "Note" : title).getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP | Base64.URL_SAFE);
                 String savedMessage = Base64.encodeToString((message == null ? "" : message).getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP | Base64.URL_SAFE);
                 getSharedPreferences("note_reminders", MODE_PRIVATE).edit()
-                    .putString(id, atMillis + "|" + savedTitle + "|" + savedMessage + "|" + validRepeat(repeat) + "|" + reminderCalendar.get(Calendar.DAY_OF_MONTH)).apply();
+                    .putString(id, atMillis + "|" + savedTitle + "|" + savedMessage + "|" + ReminderSchedule.validRepeat(repeat) + "|" + repeatDay).apply();
                 return true;
             } catch (Exception e) { return false; }
         }
@@ -598,11 +599,6 @@ public class MainActivity extends FragmentActivity {
             generator.generateKey();
         }
         return (SecretKey) keyStore.getKey(DATA_KEY_ALIAS, null);
-    }
-
-    private String validRepeat(String repeat) {
-        return "daily".equals(repeat) || "weekly".equals(repeat) || "monthly".equals(repeat)
-            ? repeat : "none";
     }
 
     private byte[] derivePin(String pin, byte[] salt) throws Exception {
