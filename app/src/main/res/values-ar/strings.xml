@@ -3,4 +3,6 @@
     <string name="reminder_channel_name">تذكيرات نوتة</string>
     <string name="reminder_channel_description">التذكيرات التي أنشأتها في تطبيق نوتة</string>
     <string name="widget_new_note">+ ملاحظة جديدة</string>
+    <string name="widget_label">ملاحظة سريعة - نوتة</string>
+    <string name="widget_description">أنشئ ملاحظة مباشرة من الشاشة الرئيسية</string>
 </resources>
