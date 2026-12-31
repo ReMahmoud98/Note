@@ -8,10 +8,10 @@ const script = await readFile("app/src/main/assets/app.js", "utf8");
 const css = await readFile("app/src/main/assets/app.css", "utf8");
 const activitySource = await readFile("app/src/main/java/com/note/journal/MainActivity.java", "utf8");
 const manifestSource = await readFile("app/src/main/AndroidManifest.xml", "utf8");
-assert.match(source, /href="app\\.css"/, "HTML should load the external stylesheet");
-assert.match(source, /src="app\\.js"/, "HTML should load the external application script");
-assert.doesNotMatch(source, /<script>[\\s\\S]*?<\\/script>/, "application logic should not be embedded in HTML");
-assert.match(css, /\\.side-drawer/, "the stylesheet should include the side navigation");
+assert.match(source, /href="app\.css"/, "HTML should load the external stylesheet");
+assert.match(source, /src="app\.js"/, "HTML should load the external application script");
+assert.doesNotMatch(source, /<script>[\s\S]*?<\/script>/, "application logic should not be embedded in HTML");
+assert.match(css, /\.side-drawer/, "the stylesheet should include the side navigation");
 
 function between(startText, endText) {
   const start = script.indexOf(startText);
