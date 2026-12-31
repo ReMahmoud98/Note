@@ -186,6 +186,9 @@ assert.equal(scannedColumns[0].address, "نابلس");
 assert.equal(scannedColumns[0].amount, "75");
 assert.equal(scannedColumns[0].accumulated, "125");
 assert.equal(scannedColumns[0].status, "disconnected");
+const singleLineStatus = ocrContext.ocr.parseSubscriberOcrText("محمود يوسف 0591234567 50 80 مفصول");
+assert.equal(singleLineStatus[0].fullName, "محمود يوسف");
+assert.equal(singleLineStatus[0].status, "disconnected");
 
 assert.equal(api.csvCell("plain"), '"plain"');
 assert.equal(api.csvCell('a "quote"'), '"a ""quote"""');
