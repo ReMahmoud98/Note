@@ -1,0 +1,116 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import vm from "node:vm";
+import { webcrypto } from "node:crypto";
+
+const source = await readFile("app/src/main/assets/index.html", "utf8");
+const scripts = [...source.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)];
+assert.equal(scripts.length, 1, "the app should contain one bundled application script");
+const script = scripts[0][1];
+
+function between(startText, endText) {
+  const start = script.indexOf(startText);
+  assert.notEqual(start, -1, `missing source section: ${startText}`);
+  const end = script.indexOf(endText, start);
+  assert.notEqual(end, -1, `missing source boundary: ${endText}`);
+  return script.slice(start, end).trim();
+}
+
+const defaults = between("const defaults=", ";\\nlet storageDb") + ";";
+const normalizeData = between("function normalizeData(source){", "\\nlet storageFailure");
+const csvCell = between("function csvCell(value){", "\\nfunction exportTasksCsv");
+const backupHelpers = between("function bytesToBase64(bytes){", "\\nfunction askBackupPassword");
+
+const context = vm.createContext({
+  console,
+  Date,
+  Math,
+  JSON,
+  Number,
+  String,
+  Array,
+  Set,
+  RegExp,
+  Uint8Array,
+  TextEncoder,
+  TextDecoder,
+  crypto: webcrypto,
+  window: { NoteDevice: null },
+  btoa: value => Buffer.from(value, "binary").toString("base64"),
+  atob: value => Buffer.from(value, "base64").toString("binary")
+});
+
+vm.runInContext(
+  `${defaults}
+   ${normalizeData}
+   ${csvCell}
+   ${backupHelpers}
+   globalThis.api = { normalizeData, csvCell, encryptBackupObject, decryptBackupObject };`,
+  context,
+  { timeout: 5000 }
+);
+
+const api = context.api;
+const restored = api.normalizeData({
+  version: 1,
+  lang: "ar",
+  notes: [
+    { id: "note_a", title: "First", body: "Saved content", type: "notes" },
+    { id: "note_a", title: "Second", body: "Another note", type: "journal" }
+  ],
+  notebooks: [{
+    id: "book_a",
+    title: "Work",
+    pages: [{ id: "page_a", title: "Page 1", body: "Notebook content" }]
+  }],
+  subscribers: [{
+    id: "sub_a",
+    fullName: "Test subscriber",
+    address: "Main Street",
+    phone: "0590000000",
+    amount: "12.349",
+    accumulated: "25.50",
+    status: "disconnected"
+  }]
+});
+
+assert.equal(restored.notes.length, 2);
+assert.notEqual(restored.notes[0].id, restored.notes[1].id, "duplicate note IDs must be repaired");
+assert.equal(restored.notes[0].body, "Saved content");
+assert.equal(restored.notebooks[0].pages[0].body, "Notebook content");
+assert.equal(restored.subscribers[0].fullName, "Test subscriber");
+assert.equal(restored.subscribers[0].amount, 12.35, "currency values should be rounded to cents");
+assert.equal(restored.subscribers[0].accumulated, 25.5);
+assert.equal(restored.subscribers[0].status, "disconnected");
+
+const invalid = api.normalizeData({
+  notes: [{ id: "../bad id", title: 42, body: {}, type: "unknown" }],
+  subscribers: [{ id: "sub_bad", fullName: "Bad", amount: -10, accumulated: "NaN", status: "unknown" }]
+});
+assert.equal(invalid.notes[0].type, "notes");
+assert.equal(invalid.notes[0].title, "");
+assert.equal(invalid.subscribers[0].amount, 0);
+assert.equal(invalid.subscribers[0].accumulated, 0);
+assert.equal(invalid.subscribers[0].status, "active");
+assert.equal(invalid.notebooks.length, 0);
+
+assert.equal(api.csvCell("plain"), '"plain"');
+assert.equal(api.csvCell('a "quote"'), '"a ""quote"""');
+assert.equal(api.csvCell("=1+1"), '"\'=1+1"', "CSV formulas should be neutralized");
+
+const payload = {
+  notes: [{ id: "safe_note", body: "Sensitive test content" }],
+  notebooks: [{ id: "safe_book" }],
+  subscribers: [{ id: "safe_subscriber", accumulated: 99 }]
+};
+const encrypted = await api.encryptBackupObject(payload, "correct horse battery staple");
+assert.equal(encrypted.format, "note-encrypted-backup");
+assert.equal(encrypted.cipher, "AES-256-GCM");
+const decrypted = await api.decryptBackupObject(encrypted, "correct horse battery staple");
+assert.deepEqual(JSON.parse(JSON.stringify(decrypted)), payload);
+await assert.rejects(
+  () => api.decryptBackupObject(encrypted, "incorrect password"),
+  "a wrong backup password must not decrypt protected data"
+);
+
+console.log("UI data normalization, CSV safety, and encrypted-backup tests passed.");
