@@ -62,9 +62,11 @@ public class MainActivity extends FragmentActivity {
     private ValueCallback<Uri[]> filePathCallback;
     private String pendingExportContent;
     private String pendingExportMime;
+    private String pendingReminderNoteId;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        pendingReminderNoteId = getIntent() == null ? null : getIntent().getStringExtra("note_id");
         WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
         createNotificationChannel();
         web = new WebView(this);
@@ -80,6 +82,10 @@ public class MainActivity extends FragmentActivity {
         web.setWebViewClient(new WebViewClientCompat() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 return assetLoader.shouldInterceptRequest(request.getUrl());
+            }
+            @Override public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                deliverPendingReminderNote();
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
@@ -116,6 +122,22 @@ public class MainActivity extends FragmentActivity {
             NotificationManager manager = getSystemService(NotificationManager.class);
             if (manager != null) manager.createNotificationChannel(channel);
         }
+    }
+
+    private void deliverPendingReminderNote() {
+        if (web == null || pendingReminderNoteId == null || pendingReminderNoteId.isEmpty()) return;
+        String id = pendingReminderNoteId;
+        pendingReminderNoteId = null;
+        runJs("if(window.openNoteFromReminder){window.openNoteFromReminder(" +
+            org.json.JSONObject.quote(id) + ")}else{window.pendingReminderNoteId=" +
+            org.json.JSONObject.quote(id) + "}");
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        pendingReminderNoteId = intent == null ? null : intent.getStringExtra("note_id");
+        deliverPendingReminderNote();
     }
 
     private void runJs(String script) {
