@@ -428,9 +428,13 @@ function parseSubscriberOcrText(raw){
     const pageBox=source.match(/bbox\s+0\s+0\s+(\d+)\s+(\d+)/i);
     const pageWidth=pageBox?Number(pageBox[1]):Math.max(...words.map(w=>w.x2))+medianHeight*3;
     const bounds={};
+    // If the handwritten notes header itself is missed, infer the left edge
+    // from the first two printed headers so pen notes in the blank first column
+    // cannot leak into the required-value column.
+    const inferredFirstLeft=order.length>1?Math.max(0,centers[order[0]]-(centers[order[1]]-centers[order[0]])/2):0;
     order.forEach((key,index)=>{
      const x=centers[key],prev=index?centers[order[index-1]]:null,next=index<order.length-1?centers[order[index+1]]:null;
-     bounds[key]={left:prev===null?0:(prev+x)/2,right:next===null?pageWidth:(x+next)/2};
+     bounds[key]={left:prev===null?inferredFirstLeft:(prev+x)/2,right:next===null?pageWidth:(x+next)/2};
     });
     const getCell=(row,key)=>row.words.filter(w=>bounds[key]&&w.cx>=bounds[key].left&&w.cx<bounds[key].right);
     const textCell=(cell,minConfidence=60,rtl=false)=>cell.filter(w=>w.conf>=minConfidence).sort((a,b)=>rtl?b.cx-a.cx:a.cx-b.cx).map(w=>w.text).join(' ').trim();
