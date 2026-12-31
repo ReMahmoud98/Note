@@ -269,7 +269,7 @@ function csvCell(value){let text=String(value??'');if(/^[=+\\-@]/.test(text))tex
 function exportTasksCsv(){
  const headers=data.lang==='ar'?['قائمة المهام','التصنيف','المهمة','مكتملة','الأولوية','موعد التذكير']:['Task list','Category','Task','Completed','Priority','Reminder'];
  const rows=[headers];
- data.notes.filter(n=>!n.deleted&&n.type==='tasks').forEach(n=>(n.tasks||[]).forEach(task=>rows.push([n.title,n.tag,task.text,task.done?(data.lang==='ar'?'نعم':'Yes'):(data.lang==='ar'?'لا':'No'),n.priority,n.reminder?new Date(n.reminder).toISOString():''])));
+ data.notes.filter(n=>!n.deleted&&!n.locked&&n.type==='tasks').forEach(n=>(n.tasks||[]).forEach(task=>rows.push([n.title,n.tag,task.text,task.done?(data.lang==='ar'?'نعم':'Yes'):(data.lang==='ar'?'لا':'No'),n.priority,n.reminder?new Date(n.reminder).toISOString():''])));
  const csv='\\uFEFF'+rows.map(row=>row.map(csvCell).join(',')).join('\\r\\n');
  if(window.NoteDevice&&NoteDevice.saveTextFile)NoteDevice.saveTextFile('Note-tasks.csv','text/csv',csv);else if(window.NoteDevice&&NoteDevice.share)NoteDevice.share(csv)
 }
