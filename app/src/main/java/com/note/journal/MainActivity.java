@@ -1,40 +1,338 @@
 package com.note.journal;
+
+import android.Manifest;
 import android.app.Activity;
+import android.app.AlarmManager;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.media.MediaRecorder;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.OpenableColumns;
+import android.print.PrintAttributes;
+import android.print.PrintManager;
+import android.util.Base64;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.webkit.WebResourceRequest;
-import android.content.Intent;
-import android.webkit.JavascriptInterface;
+import android.print.PrintDocumentAdapter;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
+import java.util.Arrays;
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.PBEKeySpec;
+
 public class MainActivity extends Activity {
+    private static final int REQ_IMAGE = 4101;
+    private static final int REQ_AUDIO = 4102;
+    private static final int REQ_NOTIFICATIONS = 4103;
+    private static final String CHANNEL_ID = "note_reminders";
     private WebView web;
+    private MediaRecorder recorder;
+    private File recordingFile;
+    private boolean isRecording = false;
+
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        createNotificationChannel();
         web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
         web.getSettings().setBlockNetworkLoads(true);
+        web.getSettings().setJavaScriptCanOpenWindowsAutomatically(false);
         web.setWebViewClient(new WebViewClient() {
-            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) { return true; }
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return true;
+            }
         });
-        web.addJavascriptInterface(new Share(), "NoteDevice");
+        web.addJavascriptInterface(new NoteBridge(), "NoteDevice");
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
     }
-    public class Share {
-        @JavascriptInterface public void share(String text) {
-            runOnUiThread(() -> {
-                Intent i = new Intent(Intent.ACTION_SEND);
-                i.setType("text/plain"); i.putExtra(Intent.EXTRA_TEXT, text);
-                startActivity(Intent.createChooser(i, "Note"));
-            });
+
+    private void createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(
+                CHANNEL_ID, "Note reminders", NotificationManager.IMPORTANCE_DEFAULT);
+            channel.setDescription("Reminders created in Note");
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager != null) manager.createNotificationChannel(channel);
         }
     }
+
+    private void runJs(String script) {
+        if (web != null) runOnUiThread(() -> web.evaluateJavascript(script, null));
+    }
+
+    public class NoteBridge {
+        @JavascriptInterface public void share(String text) {
+            runOnUiThread(() -> {
+                Intent intent = new Intent(Intent.ACTION_SEND);
+                intent.setType("text/plain");
+                intent.putExtra(Intent.EXTRA_TEXT, text == null ? "" : text);
+                startActivity(Intent.createChooser(intent, "Note"));
+            });
+        }
+
+        @JavascriptInterface public void pickImage() {
+            runOnUiThread(() -> {
+                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("image/*");
+                startActivityForResult(intent, REQ_IMAGE);
+            });
+        }
+
+        @JavascriptInterface public void printNote(String title, String html) {
+            runOnUiThread(() -> {
+                WebView printView = new WebView(MainActivity.this);
+                printView.setWebViewClient(new WebViewClient() {
+                    @Override public void onPageFinished(WebView view, String url) {
+                        PrintManager manager = (PrintManager) getSystemService(Context.PRINT_SERVICE);
+                        if (manager != null) {
+                            PrintDocumentAdapter adapter = printView.createPrintDocumentAdapter(
+                                title == null || title.trim().isEmpty() ? "Note" : title);
+                            PrintAttributes attributes = new PrintAttributes.Builder()
+                                .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                                .setResolution(new PrintAttributes.Resolution("note", "Note", 300, 300))
+                                .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+                                .build();
+                            manager.print("Note", adapter, attributes);
+                        }
+                    }
+                });
+                printView.loadDataWithBaseURL(null, html == null ? "" : html, "text/html", "UTF-8", null);
+            });
+        }
+
+        @JavascriptInterface public boolean hasPin() {
+            return getSharedPreferences("note_lock", MODE_PRIVATE).contains("salt")
+                && getSharedPreferences("note_lock", MODE_PRIVATE).contains("hash");
+        }
+
+        @JavascriptInterface public boolean setPin(String pin) {
+            if (pin == null || !pin.matches("[0-9]{4,12}")) return false;
+            try {
+                byte[] salt = new byte[16];
+                new SecureRandom().nextBytes(salt);
+                byte[] hash = derivePin(pin, salt);
+                getSharedPreferences("note_lock", MODE_PRIVATE).edit()
+                    .putString("salt", Base64.encodeToString(salt, Base64.NO_WRAP))
+                    .putString("hash", Base64.encodeToString(hash, Base64.NO_WRAP))
+                    .apply();
+                return true;
+            } catch (Exception e) { return false; }
+        }
+
+        @JavascriptInterface public boolean verifyPin(String pin) {
+            if (pin == null) return false;
+            try {
+                SharedPreferences prefs = getSharedPreferences("note_lock", MODE_PRIVATE);
+                String saltText = prefs.getString("salt", null);
+                String hashText = prefs.getString("hash", null);
+                if (saltText == null || hashText == null) return false;
+                byte[] salt = Base64.decode(saltText, Base64.NO_WRAP);
+                byte[] expected = Base64.decode(hashText, Base64.NO_WRAP);
+                byte[] actual = derivePin(pin, salt);
+                return constantTimeEquals(expected, actual);
+            } catch (Exception e) { return false; }
+        }
+
+        @JavascriptInterface public boolean clearPin() {
+            getSharedPreferences("note_lock", MODE_PRIVATE).edit().clear().apply();
+            return true;
+        }
+
+        @JavascriptInterface public void requestNotifications() {
+            if (Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                runOnUiThread(() -> requestPermissions(
+                    new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATIONS));
+            }
+        }
+
+        @JavascriptInterface public boolean scheduleReminder(String id, String title, String message, long atMillis) {
+            if (id == null || atMillis <= System.currentTimeMillis()) return false;
+            try {
+                Intent intent = new Intent(MainActivity.this, ReminderReceiver.class);
+                intent.putExtra("title", title == null ? "Note" : title);
+                intent.putExtra("message", message == null ? "" : message);
+                intent.putExtra("id", id);
+                int requestCode = id.hashCode();
+                PendingIntent pending = PendingIntent.getBroadcast(
+                    MainActivity.this, requestCode, intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                AlarmManager alarms = (AlarmManager) getSystemService(ALARM_SERVICE);
+                if (alarms == null) return false;
+                alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending);
+                return true;
+            } catch (Exception e) { return false; }
+        }
+
+        @JavascriptInterface public void cancelReminder(String id) {
+            if (id == null) return;
+            Intent intent = new Intent(MainActivity.this, ReminderReceiver.class);
+            PendingIntent pending = PendingIntent.getBroadcast(
+                MainActivity.this, id.hashCode(), intent,
+                PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
+            if (pending != null) {
+                AlarmManager alarms = (AlarmManager) getSystemService(ALARM_SERVICE);
+                if (alarms != null) alarms.cancel(pending);
+                pending.cancel();
+            }
+        }
+
+        @JavascriptInterface public void startRecording() {
+            runOnUiThread(() -> {
+                if (isRecording) return;
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_AUDIO);
+                    return;
+                }
+                startRecorder();
+            });
+        }
+
+        @JavascriptInterface public void stopRecording() {
+            runOnUiThread(() -> finishRecorder());
+        }
+    }
+
+    private byte[] derivePin(String pin, byte[] salt) throws Exception {
+        PBEKeySpec spec = new PBEKeySpec(pin.toCharArray(), salt, 120000, 256);
+        try {
+            return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+                .generateSecret(spec).getEncoded();
+        } finally { spec.clearPassword(); }
+    }
+
+    private boolean constantTimeEquals(byte[] a, byte[] b) {
+        if (a == null || b == null || a.length != b.length) return false;
+        int result = 0;
+        for (int i = 0; i < a.length; i++) result |= a[i] ^ b[i];
+        return result == 0;
+    }
+
+    private void startRecorder() {
+        try {
+            recordingFile = new File(getCacheDir(), "note_audio_" + System.currentTimeMillis() + ".m4a");
+            recorder = new MediaRecorder();
+            recorder.setAudioSource(MediaRecorder.AudioSource.MIC);
+            recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
+            recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
+            recorder.setAudioEncodingBitRate(96000);
+            recorder.setAudioSamplingRate(44100);
+            recorder.setOutputFile(recordingFile.getAbsolutePath());
+            recorder.prepare();
+            recorder.start();
+            isRecording = true;
+            runJs("window.noteRecordingStarted && window.noteRecordingStarted()");
+        } catch (Exception e) {
+            releaseRecorder();
+            runJs("window.onAudioError && window.onAudioError()");
+        }
+    }
+
+    private void finishRecorder() {
+        if (!isRecording || recorder == null) return;
+        try {
+            recorder.stop();
+            isRecording = false;
+            recorder.reset();
+            recorder.release();
+            recorder = null;
+            if (recordingFile == null || !recordingFile.exists() || recordingFile.length() > 8L * 1024L * 1024L) {
+                runJs("window.onAudioError && window.onAudioError()");
+                return;
+            }
+            byte[] bytes = java.nio.file.Files.readAllBytes(recordingFile.toPath());
+            String encoded = Base64.encodeToString(bytes, Base64.NO_WRAP);
+            runJs("window.onAudioSaved && window.onAudioSaved('data:audio/mp4;base64," + encoded + "')");
+        } catch (Exception e) {
+            runJs("window.onAudioError && window.onAudioError()");
+        } finally {
+            if (recordingFile != null) recordingFile.delete();
+            recordingFile = null;
+        }
+    }
+
+    private void releaseRecorder() {
+        isRecording = false;
+        if (recorder != null) {
+            try { recorder.reset(); } catch (Exception ignored) {}
+            try { recorder.release(); } catch (Exception ignored) {}
+            recorder = null;
+        }
+        if (recordingFile != null) recordingFile.delete();
+        recordingFile = null;
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_AUDIO) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) startRecorder();
+            else runJs("window.onAudioError && window.onAudioError()");
+        }
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent result) {
+        super.onActivityResult(requestCode, resultCode, result);
+        if (requestCode != REQ_IMAGE || resultCode != RESULT_OK || result == null || result.getData() == null) return;
+        try {
+            Uri uri = result.getData();
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            try (InputStream in = getContentResolver().openInputStream(uri)) {
+                BitmapFactory.decodeStream(in, null, bounds);
+            }
+            int sample = 1;
+            while (bounds.outWidth / sample > 1600 || bounds.outHeight / sample > 1600) sample *= 2;
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inSampleSize = sample;
+            Bitmap bitmap;
+            try (InputStream in = getContentResolver().openInputStream(uri)) {
+                bitmap = BitmapFactory.decodeStream(in, null, opts);
+            }
+            if (bitmap == null) throw new IllegalStateException("Image decode failed");
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 82, out);
+            bitmap.recycle();
+            String encoded = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+            runJs("window.onImagePicked && window.onImagePicked('data:image/jpeg;base64," + encoded + "')");
+        } catch (Exception e) {
+            runJs("window.onAudioError && window.onAudioError()");
+        }
+    }
+
     @Override public void onBackPressed() {
+        if (web == null) { super.onBackPressed(); return; }
         web.evaluateJavascript("window.handleBack ? window.handleBack() : false", result -> {
             if (!"true".equals(result)) finish();
         });
+    }
+
+    @Override protected void onDestroy() {
+        releaseRecorder();
+        if (web != null) {
+            web.removeJavascriptInterface("NoteDevice");
+            web.destroy();
+            web = null;
+        }
+        super.onDestroy();
     }
 }
