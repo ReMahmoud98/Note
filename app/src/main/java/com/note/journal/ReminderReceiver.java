@@ -28,6 +28,7 @@ public class ReminderReceiver extends BroadcastReceiver {
         String message = intent.getStringExtra("message");
         String id = intent.getStringExtra("id");
         String repeat = validRepeat(intent.getStringExtra("repeat"));
+        long scheduledAt = intent.getLongExtra("atMillis", System.currentTimeMillis());
 
         Intent open = new Intent(context, MainActivity.class);
         open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -57,7 +58,7 @@ public class ReminderReceiver extends BroadcastReceiver {
 
         if (id == null) return;
         if (!"none".equals(repeat)) {
-            scheduleNext(context, id, title, message, repeat, System.currentTimeMillis());
+            scheduleNext(context, id, title, message, repeat, scheduledAt);
         } else {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit().remove(id).apply();
@@ -97,6 +98,7 @@ public class ReminderReceiver extends BroadcastReceiver {
             reminder.putExtra("title", title == null ? "Note" : title);
             reminder.putExtra("message", message == null ? "" : message);
             reminder.putExtra("repeat", safeRepeat);
+            reminder.putExtra("atMillis", nextAt);
             PendingIntent pending = PendingIntent.getBroadcast(
                 context, id.hashCode(), reminder,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -142,6 +144,7 @@ public class ReminderReceiver extends BroadcastReceiver {
                 reminder.putExtra("title", title);
                 reminder.putExtra("message", message);
                 reminder.putExtra("repeat", repeat);
+                reminder.putExtra("atMillis", at);
                 PendingIntent pending = PendingIntent.getBroadcast(
                     context, entry.getKey().hashCode(), reminder,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
