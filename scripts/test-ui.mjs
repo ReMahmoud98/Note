@@ -138,7 +138,7 @@ assert.match(gradleSource, /downloadArabicOcrModel/);
 assert.match(gradleSource, /ara\.traineddata/);
 assert.match(manifestSource, /androidx\.core\.content\.FileProvider/);
 assert.match(manifestSource, /note_file_paths/);
-assert.match(filePathsSource, /subscriber-scans\\//);
+assert.ok(filePathsSource.includes("subscriber-scans/"));
 assert.match(manifestSource, /android\.hardware\.camera/);
 assert.doesNotMatch(manifestSource, /android\.permission\.INTERNET/);
 assert.match(activitySource, /Intent\.ACTION_DIAL/);
