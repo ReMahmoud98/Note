@@ -148,6 +148,8 @@ public class MainActivity extends FragmentActivity {
                 if (stream != null) processSharedImages(java.util.Collections.singletonList(stream));
             }
         } else if (Intent.ACTION_SEND_MULTIPLE.equals(action) && mime != null && mime.startsWith("image/")) {
+            CharSequence shared = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+            if (shared != null) pendingSharedText = shared.toString();
             ArrayList<Uri> streams = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
             if (streams != null && !streams.isEmpty()) processSharedImages(streams);
         }
