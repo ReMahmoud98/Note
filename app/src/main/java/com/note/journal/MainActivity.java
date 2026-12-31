@@ -11,6 +11,7 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Color;
 import android.media.MediaRecorder;
 import android.net.Uri;
 import android.os.Build;
@@ -26,6 +27,8 @@ import androidx.fragment.app.FragmentActivity;
 import androidx.biometric.BiometricManager;
 import androidx.biometric.BiometricPrompt;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -57,6 +60,7 @@ public class MainActivity extends FragmentActivity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
         createNotificationChannel();
         web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);
@@ -106,6 +110,19 @@ public class MainActivity extends FragmentActivity {
     }
 
     public class NoteBridge {
+        @JavascriptInterface public void setSystemBarTheme(boolean dark) {
+            runOnUiThread(() -> {
+                int color = Color.parseColor(dark ? "#17201f" : "#f5f4ef");
+                getWindow().setStatusBarColor(color);
+                getWindow().setNavigationBarColor(color);
+                WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(getWindow(), web);
+                if (controller != null) {
+                    controller.setAppearanceLightStatusBars(!dark);
+                    controller.setAppearanceLightNavigationBars(!dark);
+                }
+            });
+        }
+
         @JavascriptInterface public void share(String text) {
             runOnUiThread(() -> {
                 Intent intent = new Intent(Intent.ACTION_SEND);
