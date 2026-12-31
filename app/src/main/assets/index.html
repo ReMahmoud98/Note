@@ -116,9 +116,9 @@ function createNote(template){
  let now=Date.now(),date=new Date(now).toLocaleDateString(data.lang,{weekday:'long',year:'numeric',month:'long',day:'numeric'});
  let n={id:now.toString(36)+Math.random().toString(36).slice(2,8),title:'',body:'',tag:'',type:filter==='journal'||filter==='tasks'?filter:'notes',tasks:[],images:[],audio:[],fav:false,pin:false,archived:false,deleted:false,priority:'normal',created:now,updated:now,reminder:0,repeat:'none',color:''};
  if(template==='daily'){n.type='journal';n.title=date;n.tag=data.lang==='ar'?'يوميات':'Journal';n.body=data.lang==='ar'?'المزاج اليوم:\n\nأهم ما حدث:\n\nأفكار أريد تذكرها:\n\nشيء أنا ممتن له:':'Mood today:\n\nWhat happened:\n\nThoughts to remember:\n\nSomething I am grateful for:'}
- if(template==='meeting'){n.title=data.lang==='ar'?'اجتماع جديد':'New meeting';n.tag=data.lang==='ar'?'اجتماعات':'Meetings';n.body='Agenda:\n\nNotes:\n\nDecisions:\n\nAction items:'}
- if(template==='study'){n.title=data.lang==='ar'?'ملاحظات دراسة':'Study notes';n.tag=data.lang==='ar'?'دراسة':'Study';n.body='Topic:\n\nKey points:\n\nQuestions:\n\nSummary:'}
- if(template==='ideas'){n.title=data.lang==='ar'?'فكرة جديدة':'New idea';n.tag=data.lang==='ar'?'أفكار':'Ideas';n.body='Idea:\n\nWhy it matters:\n\nNext step:'}
+ if(template==='meeting'){n.title=data.lang==='ar'?'اجتماع جديد':'New meeting';n.tag=data.lang==='ar'?'اجتماعات':'Meetings';n.body=data.lang==='ar'?'جدول الأعمال:\n\nملاحظات الاجتماع:\n\nالقرارات:\n\nالمهام المطلوبة:':'Agenda:\n\nMeeting notes:\n\nDecisions:\n\nAction items:'}
+ if(template==='study'){n.title=data.lang==='ar'?'ملاحظات دراسة':'Study notes';n.tag=data.lang==='ar'?'دراسة':'Study';n.body=data.lang==='ar'?'الموضوع:\n\nالنقاط الرئيسية:\n\nالأسئلة:\n\nالملخص:':'Topic:\n\nKey points:\n\nQuestions:\n\nSummary:'}
+ if(template==='ideas'){n.title=data.lang==='ar'?'فكرة جديدة':'New idea';n.tag=data.lang==='ar'?'أفكار':'Ideas';n.body=data.lang==='ar'?'الفكرة:\n\nلماذا هي مهمة؟:\n\nالخطوة التالية:':'Idea:\n\nWhy it matters:\n\nNext step:'}
  if(template==='tasks'){n.type='tasks';n.title=data.lang==='ar'?'قائمة مهام':'Task list';n.tag=data.lang==='ar'?'مهام':'Tasks'}
  data.notes.push(n);draft=n;view='edit';persist();render()
 }
