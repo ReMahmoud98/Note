@@ -74,12 +74,21 @@ public class ReminderReceiver extends BroadcastReceiver {
     private long nextOccurrence(long baseMillis, String repeat, long now) {
         Calendar calendar = Calendar.getInstance();
         calendar.setTimeInMillis(baseMillis);
+        int preferredDay = calendar.get(Calendar.DAY_OF_MONTH);
         int guard = 0;
         while (calendar.getTimeInMillis() <= now && guard++ < 12000) {
-            if ("daily".equals(repeat)) calendar.add(Calendar.DAY_OF_YEAR, 1);
-            else if ("weekly".equals(repeat)) calendar.add(Calendar.WEEK_OF_YEAR, 1);
-            else if ("monthly".equals(repeat)) calendar.add(Calendar.MONTH, 1);
-            else return 0L;
+            if ("daily".equals(repeat)) {
+                calendar.add(Calendar.DAY_OF_YEAR, 1);
+            } else if ("weekly".equals(repeat)) {
+                calendar.add(Calendar.WEEK_OF_YEAR, 1);
+            } else if ("monthly".equals(repeat)) {
+                calendar.set(Calendar.DAY_OF_MONTH, 1);
+                calendar.add(Calendar.MONTH, 1);
+                int lastDay = calendar.getActualMaximum(Calendar.DAY_OF_MONTH);
+                calendar.set(Calendar.DAY_OF_MONTH, Math.min(preferredDay, lastDay));
+            } else {
+                return 0L;
+            }
         }
         long next = calendar.getTimeInMillis();
         return next > now ? next : 0L;
