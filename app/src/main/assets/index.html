@@ -23,7 +23,7 @@ function normalizeData(source){
   item.images=(Array.isArray(item.images)?item.images:[]).filter(x=>typeof x==='string'&&x.length<=7.2*1024*1024&&/^data:image\/(?:jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(x)).slice(0,8);
   item.audio=(Array.isArray(item.audio)?item.audio:[]).filter(x=>typeof x==='string'&&x.length<=5.8*1024*1024&&/^data:audio\/(?:mp4|mpeg|ogg|wav);base64,[A-Za-z0-9+/=]+$/.test(x)).slice(0,4);
   item.fav=!!item.fav;item.pin=!!item.pin;item.archived=!!item.archived;item.deleted=!!item.deleted;item.locked=!!item.locked&&!!(window.NoteDevice&&NoteDevice.hasPin&&NoteDevice.hasPin());
-  item.updated=Number.isFinite(Number(item.updated))?Number(item.updated):Date.now();item.created=Number.isFinite(Number(item.created))?Number(item.created):item.updated;item.reminder=Number.isFinite(Number(item.reminder))?Number(item.reminder):0;
+  const maxDate=8640000000000000;const updated=Number(item.updated),created=Number(item.created),reminder=Number(item.reminder);item.updated=Number.isFinite(updated)&&updated>=0&&updated<=maxDate?updated:Date.now();item.created=Number.isFinite(created)&&created>=0&&created<=maxDate?created:item.updated;item.reminder=Number.isFinite(reminder)&&reminder>0&&reminder<=maxDate?reminder:0;
   item.color=/^#[0-9a-f]{6}$/i.test(item.color||'')?item.color:'';return item;
  });
  return d;
