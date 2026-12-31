@@ -4,9 +4,11 @@ An offline-first Android productivity notebook with Arabic and English interface
 
 ## Features in this version
 - Arabic RTL and English LTR with live language switching.
+- Localized Android home-screen quick-note widget.
 - Monthly calendar with day-based note and reminder filtering.
 - Optional daily, weekly, and monthly repeating reminders, restored across device restarts.
 - Reminder notifications open the corresponding note directly after unlocking, when app lock is enabled.
+- App PIN protection also shields app screenshots and recent-task previews while the app is in the background.
 - Reminder permissions are checked before scheduling; recurring alarms keep their next date synchronized with the app.
 - Notes, daily journal entries, and task lists.
 - Starter templates for blank notes, daily journals, meetings, study notes, ideas, and tasks.
