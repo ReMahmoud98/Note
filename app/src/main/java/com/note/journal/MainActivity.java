@@ -128,8 +128,8 @@ public class MainActivity extends FragmentActivity {
     private void createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel channel = new NotificationChannel(
-                CHANNEL_ID, "Note reminders", NotificationManager.IMPORTANCE_DEFAULT);
-            channel.setDescription("Reminders created in Note");
+                CHANNEL_ID, getString(R.string.reminder_channel_name), NotificationManager.IMPORTANCE_DEFAULT);
+            channel.setDescription(getString(R.string.reminder_channel_description));
             NotificationManager manager = getSystemService(NotificationManager.class);
             if (manager != null) manager.createNotificationChannel(channel);
         }
