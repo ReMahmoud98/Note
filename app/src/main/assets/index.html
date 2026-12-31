@@ -358,7 +358,7 @@ function openDrawer(){
  ];
  let body=sections.map(section=>'<section class="drawer-group"><div class="drawer-group-title">'+t(section.title)+'</div>'+section.items.map(item=>{
   const active=view===item[2]&&(item[2]!=='home'||filter===item[3]);
-  return '<button class="drawer-item '+(active?'active':'')+'" onclick="navigate(\\''+item[2]+'\\',\\''+item[3]+'\\')"><span class="drawer-icon">'+item[1]+'</span><span class="drawer-item-label">'+t(item[0])+'</span></button>'
+  return '<button class="drawer-item '+(active?'active':'')+'" data-view="'+item[2]+'" data-filter="'+item[3]+'" onclick="navigate(this.dataset.view,this.dataset.filter)"><span class="drawer-icon">'+item[1]+'</span><span class="drawer-item-label">'+t(item[0])+'</span></button>'
  }).join('')+'</section>').join('');
  document.body.insertAdjacentHTML('beforeend','<div id="navLayer"><button class="drawer-scrim" aria-label="'+t('close')+'" onclick="closeDrawer()"></button><aside class="side-drawer" role="dialog" aria-label="'+t('menu')+'"><div class="drawer-top"><div class="drawer-brand"><span class="drawer-brand-mark">ن</span><div><b>'+t('app')+'</b><small>'+t('subtitle')+'</small></div></div><button class="drawer-close" onclick="closeDrawer()" aria-label="'+t('close')+'">×</button></div>'+body+'<div class="drawer-footer"><b>'+t('app')+'</b>'+t('subtitle')+'</div></aside></div>');
 }
