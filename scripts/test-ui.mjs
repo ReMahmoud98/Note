@@ -117,6 +117,9 @@ assert.equal(invalid.notes[0].type, "notes");
 assert.equal(invalid.notes[0].title, "");
 assert.equal(invalid.subscribers[0].amount, 0);
 assert.equal(invalid.subscribers[0].accumulated, 0);
+const signedArrears = api.normalizeData({ subscribers: [{ id: "signed_sub", fullName: "Signed", amount: "31.50", accumulated: "-0.17" }] }).subscribers[0];
+assert.equal(signedArrears.amount, 31.5);
+assert.equal(signedArrears.accumulated, -0.17, "negative arrears from printed ledgers must be preserved");
 assert.equal(invalid.subscribers[0].status, "active");
 assert.equal(invalid.notebooks.length, 0);
 
@@ -146,6 +149,9 @@ assert.match(activitySource, /captureSubscriberScan/);
 assert.match(activitySource, /pickSubscriberScan/);
 assert.match(activitySource, /new TessBaseAPI\(\)/);
 assert.match(activitySource, /tess\.getUTF8Text\(\)/);
+assert.match(activitySource, /tess\.getHOCRText\(0\)/);
+assert.match(activitySource, /TessBaseAPI\.PageSegMode\.PSM_AUTO/);
+assert.match(activitySource, /bitmap\.getHeight\(\) > bitmap\.getWidth\(\) \* 1\.08f/);
 assert.match(activitySource, /REQ_SUBSCRIBER_CAMERA/);
 assert.match(activitySource, /REQ_SUBSCRIBER_SCAN/);
 assert.match(script, /function dialSubscriber\(/);
@@ -203,6 +209,50 @@ assert.equal(scannedColumns[0].status, "disconnected");
 const singleLineStatus = ocrContext.ocr.parseSubscriberOcrText("محمود يوسف 0591234567 50 80 مفصول");
 assert.equal(singleLineStatus[0].fullName, "محمود يوسف");
 assert.equal(singleLineStatus[0].status, "disconnected");
+
+const hocrWord = (value, left, top, width = 55, confidence = 95) =>
+  "<span class='ocrx_word' title='bbox " + left + " " + top + " " + (left + width) + " " + (top + 18) + "; x_wconf " + confidence + "'>" + value + "</span>";
+const hocrHeader = [
+  hocrWord("ملاحظات", 60, 50, 80),
+  hocrWord("المطلوب", 260, 50, 80),
+  hocrWord("المبلغ", 460, 50, 80),
+  hocrWord("المتأخرات", 650, 50, 110),
+  hocrWord("المنطقة", 850, 50, 80),
+  hocrWord("الجوال", 1000, 50, 120),
+  hocrWord("الاسم", 1250, 50, 80)
+].join("");
+const hocrRows = [
+  hocrWord("ملاحظة_بخط_اليد", 60, 110, 100, 96),
+  hocrWord("31.54", 260, 110),
+  hocrWord("31.50", 460, 110),
+  hocrWord("0.04", 650, 110),
+  hocrWord("N3", 850, 110),
+  hocrWord("0591234567", 1000, 110, 100),
+  hocrWord("أحمد", 1280, 110, 55),
+  hocrWord("علي", 1190, 110, 35),
+  hocrWord("خربشة_قلم", 60, 160, 100, 96),
+  hocrWord("123.72", 260, 160),
+  hocrWord("22.50", 460, 160),
+  hocrWord("-0.17", 650, 160),
+  hocrWord("N4", 850, 160),
+  hocrWord("0561234567", 1000, 160, 100),
+  hocrWord("سعاد", 1280, 160, 55),
+  hocrWord("حسن", 1190, 160, 35)
+].join("");
+const ledgerHocr = "<div class='ocr_page' title='image \"ledger.jpg\"; bbox 0 0 1500 1200; ppageno 0'>" + hocrHeader + hocrRows + "</div>";
+const tableRows = ocrContext.ocr.parseSubscriberOcrText(ledgerHocr);
+assert.equal(tableRows.length, 2, "each printed table row should become one subscriber");
+assert.equal(tableRows[0].fullName, "أحمد علي");
+assert.equal(tableRows[0].phone, "0591234567");
+assert.equal(tableRows[0].address, "N3");
+assert.equal(tableRows[0].accumulated, "0.04");
+assert.equal(tableRows[0].amount, "31.5");
+assert.equal(tableRows[0].required, "31.54");
+assert.equal(tableRows[0].include, true);
+assert.equal(tableRows[1].accumulated, "-0.17", "negative arrears should be read without clamping");
+assert.equal(tableRows[1].required, "123.72");
+assert.ok(!tableRows[0].raw.includes("ملاحظة_بخط_اليد"), "handwritten notes column must not enter imported row data");
+assert.ok(!tableRows[1].raw.includes("خربشة_قلم"), "pen scribbles must be excluded from imported row data");
 
 assert.equal(api.csvCell("plain"), '"plain"');
 assert.equal(api.csvCell('a "quote"'), '"a ""quote"""');
