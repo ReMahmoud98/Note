@@ -11,6 +11,8 @@ An offline-first Android productivity notebook with Arabic and English interface
 - App PIN protection also shields app screenshots and recent-task previews while the app is in the background.
 - Reminder permissions are checked before scheduling; saved reminders are re-armed when permission is later enabled, and monthly repeats retain their intended day across short months.
 - Notes, daily journal entries, and task lists.
+- Separate notebooks with multiple ordered pages, paper-style writing area, autosave, text export, and PDF printing.
+- Subscriber register for field electricity-service work: one horizontally scrollable table row per person with full name, address, mobile number, amount, accumulated balance, and active/disconnected status; records can be searched, edited, status-toggled, and exported as CSV.
 - Starter templates for blank notes, daily journals, meetings, study notes, ideas, and tasks.
 - Automatic local saving in IndexedDB, plus migration from the earlier localStorage store, served from a secure local HTTPS origin via WebViewAssetLoader.
 - Local database encryption at rest using AES-GCM with an Android Keystore-managed key; a protected recovery screen avoids overwriting data when decryption fails.
@@ -57,7 +59,8 @@ Open the repository in Android Studio and sync the Gradle project. The APK has i
 
 ## Data and privacy
 - Notes and attachments are stored locally in the app's private WebView storage.
-- The local database is encrypted at rest with an Android Keystore key. App and individual-note PINs additionally control UI access. Portable backups are encrypted with a separate password; keep that password safe because it is not stored by the app.
+- The local database is encrypted at rest with an Android Keystore key. App and individual-note PINs additionally control UI access.
+- Subscriber records and notebook pages are stored in the same encrypted local database and included in encrypted portable backups. Portable backups are encrypted with a separate password; keep that password safe because it is not stored by the app.
 - Use Settings → Export backup to save important data.
 - Reminder delivery depends on Android notification permission and the operating system's background scheduling.
 - This version has no cloud synchronization.
