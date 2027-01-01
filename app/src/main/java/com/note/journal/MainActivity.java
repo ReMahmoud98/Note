@@ -84,6 +84,8 @@ public class MainActivity extends FragmentActivity {
     private File recordingFile;
     private boolean isRecording = false;
     private boolean pickerInProgress = false;
+    private boolean nativeMigrationMode = false;
+    private boolean nativeMigrationResultSent = false;
     private ValueCallback<Uri[]> filePathCallback;
     private String pendingExportContent;
     private String pendingExportMime;
@@ -96,6 +98,7 @@ public class MainActivity extends FragmentActivity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        nativeMigrationMode = getIntent() != null && getIntent().getBooleanExtra("native_migration_mode", false);
         captureIncomingIntent(getIntent());
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         if (getSharedPreferences("note_lock", MODE_PRIVATE).contains("salt")) {
@@ -126,7 +129,11 @@ public class MainActivity extends FragmentActivity {
             }
             @Override public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                deliverPendingReminderNote();
+                if (nativeMigrationMode) {
+                    startNativeMigrationExport();
+                } else {
+                    deliverPendingReminderNote();
+                }
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
@@ -153,7 +160,38 @@ public class MainActivity extends FragmentActivity {
         });
         web.addJavascriptInterface(new NoteBridge(), "NoteDevice");
         setContentView(web);
+        if (nativeMigrationMode &&
+            !getSharedPreferences("note_lock", MODE_PRIVATE).contains("salt")) {
+            web.setAlpha(0f);
+        }
         web.loadUrl("https://appassets.androidplatform.net/assets/index.html");
+    }
+
+    private void startNativeMigrationExport() {
+        if (!nativeMigrationMode || web == null || nativeMigrationResultSent) return;
+        String script = "(function pollLegacyStore() {" +
+            "if (typeof storageReady === 'undefined' || !storageReady) { setTimeout(pollLegacyStore, 180); return; }" +
+            "if (storageFailure) { NoteDevice.failNativeMigration('تعذّر فتح قاعدة بيانات الإصدار السابق. لم يتم تعديلها.'); return; }" +
+            "if (typeof unlocked !== 'undefined' && !unlocked) { setTimeout(pollLegacyStore, 180); return; }" +
+            "if (typeof data !== 'undefined') { NoteDevice.finishNativeMigration(JSON.stringify(data)); return; }" +
+            "setTimeout(pollLegacyStore, 180);" +
+            "})()";
+        web.evaluateJavascript(script, null);
+    }
+
+    private void finishNativeMigration(String json, String error) {
+        if (nativeMigrationResultSent || !nativeMigrationMode) return;
+        nativeMigrationResultSent = true;
+        Intent result = new Intent();
+        if (json != null && !json.isEmpty() && error == null) {
+            result.putExtra("native_data_json", json);
+            setResult(RESULT_OK, result);
+        } else {
+            result.putExtra("native_migration_error",
+                error == null ? "تعذّر نقل البيانات من الإصدار السابق." : error);
+            setResult(RESULT_CANCELED, result);
+        }
+        finish();
     }
 
     private void createNotificationChannel() {
@@ -278,6 +316,14 @@ public class MainActivity extends FragmentActivity {
     }
 
     public class NoteBridge {
+        @JavascriptInterface public void finishNativeMigration(String json) {
+            runOnUiThread(() -> finishNativeMigration(json, null));
+        }
+
+        @JavascriptInterface public void failNativeMigration(String reason) {
+            runOnUiThread(() -> finishNativeMigration(null, reason));
+        }
+
         @JavascriptInterface public void setSecureScreen(boolean secure) {
             runOnUiThread(() -> {
                 if (secure) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
