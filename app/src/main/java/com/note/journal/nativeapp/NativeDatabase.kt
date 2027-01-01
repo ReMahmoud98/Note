@@ -71,6 +71,12 @@ interface SubscriberDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(subscribers: List<SubscriberEntity>)
 
+    @Query("SELECT * FROM subscribers")
+    suspend fun getAll(): List<SubscriberEntity>
+
+    @Query("DELETE FROM subscribers")
+    suspend fun deleteAll()
+
     @Query("DELETE FROM subscribers WHERE id = :id")
     suspend fun deleteById(id: String)
 
@@ -91,6 +97,12 @@ interface NoteDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(notes: List<NoteEntity>)
+
+    @Query("SELECT * FROM notes")
+    suspend fun getAll(): List<NoteEntity>
+
+    @Query("DELETE FROM notes")
+    suspend fun deleteAll()
 
     @Query("SELECT * FROM notes WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): NoteEntity?
@@ -121,6 +133,12 @@ interface NotebookDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(notebooks: List<NotebookEntity>)
+
+    @Query("SELECT * FROM notebooks")
+    suspend fun getAll(): List<NotebookEntity>
+
+    @Query("DELETE FROM notebooks")
+    suspend fun deleteAll()
 
     @Query("DELETE FROM notebooks WHERE id = :id")
     suspend fun deleteById(id: String)
