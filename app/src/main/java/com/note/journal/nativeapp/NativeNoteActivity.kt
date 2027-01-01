@@ -1121,6 +1121,20 @@ private fun NativeNotesScreen(
                             } else if (!note.locked && note.body.isNotBlank()) {
                                 Text(note.body.take(180), color = MaterialTheme.colorScheme.onSurface.copy(alpha = .72f), fontSize = 13.sp)
                             }
+                            if (!note.locked) {
+                                val imageCount = NativeImageAttachments.parse(note.imagesJson).size
+                                val audioCount = NativeAudioAttachments.parse(note.audioJson).size
+                                if (imageCount > 0 || audioCount > 0) {
+                                    Text(
+                                        listOfNotNull(
+                                            if (imageCount > 0) "$imageCount صور" else null,
+                                            if (audioCount > 0) "$audioCount تسجيلات صوتية" else null
+                                        ).joinToString(" · "),
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = .62f),
+                                        fontSize = 10.sp
+                                    )
+                                }
+                            }
                             if (note.pinned || note.favorite) {
                                 Text(
                                     listOfNotNull(if (note.pinned) "مثبتة" else null, if (note.favorite) "مفضلة" else null).joinToString(" · "),
