@@ -110,8 +110,17 @@ data class NotebookEntity(
 
 @Dao
 interface NotebookDao {
+    @Query("SELECT * FROM notebooks ORDER BY updatedAt DESC")
+    fun observeAll(): Flow<List<NotebookEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(notebook: NotebookEntity)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(notebooks: List<NotebookEntity>)
+
+    @Query("DELETE FROM notebooks WHERE id = :id")
+    suspend fun deleteById(id: String)
 }
 
 @Database(
