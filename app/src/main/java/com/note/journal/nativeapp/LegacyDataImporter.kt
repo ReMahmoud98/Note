@@ -25,6 +25,9 @@ object LegacyDataImporter {
     private const val COMPLETED = "legacy_data_imported"
     private const val LEGACY_DATA_KEY_ALIAS = "note_local_data_aes_gcm"
 
+    fun isCompleted(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(COMPLETED, false)
+
     suspend fun importEncryptedFile(context: Context, path: String): LegacyImportSummary {
         val file = File(path)
         try {
