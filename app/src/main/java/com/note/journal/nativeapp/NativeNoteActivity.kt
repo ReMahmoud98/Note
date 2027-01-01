@@ -369,6 +369,7 @@ private fun NativeNoteRoot(
     }
     val launchLegacyImport = {
         importMessage = "افتح قفل الإصدار السابق عند الطلب لإكمال النقل."
+        onLegacyMigrationLaunching()
         legacyImportLauncher.launch(
             Intent(context, MainActivity::class.java)
                 .putExtra("native_migration_mode", true)
