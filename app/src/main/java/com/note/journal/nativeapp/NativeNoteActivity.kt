@@ -1285,6 +1285,25 @@ private fun NativeNotesScreen(
                                         Icon(Icons.Filled.DeleteForever, "حذف نهائي", tint = Danger)
                                     }
                                 } else if (!note.locked) {
+                                    IconButton(onClick = {
+                                        val send = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_SUBJECT, note.title.ifBlank { "نوتة" })
+                                            putExtra(Intent.EXTRA_TEXT, buildString {
+                                                if (note.title.isNotBlank()) append(note.title.trim()).append("\n\n")
+                                                if (note.category.isNotBlank()) append(note.category.trim()).append("\n")
+                                                append(note.body)
+                                                if (note.kind == "tasks") {
+                                                    val tasksText = parseNativeTasks(note.tasksJson)
+                                                        .joinToString("\n") { (if (it.done) "✓ " else "□ ") + it.text }
+                                                    if (tasksText.isNotBlank()) append("\n\n").append(tasksText)
+                                                }
+                                            })
+                                        }
+                                        runCatching { context.startActivity(Intent.createChooser(send, "مشاركة الملاحظة")) }
+                                    }) {
+                                        Icon(Icons.Filled.Share, "مشاركة الملاحظة")
+                                    }
                                     IconButton(onClick = { viewModel.save(note.copy(favorite = !note.favorite)) }) {
                                         Icon(
                                             if (note.favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
