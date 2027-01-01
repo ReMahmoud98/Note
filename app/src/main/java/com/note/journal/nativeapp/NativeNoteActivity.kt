@@ -423,7 +423,7 @@ private fun NativeNoteRoot(
                     NativeTab.NOTEBOOKS -> NativeNotebooksScreen(notebooksVm)
                     NativeTab.SUBSCRIBERS -> NativeSubscribersScreen(subscriberVm)
                     NativeTab.SETTINGS -> NativeSettingsScreen(
-                        darkMode, onDarkModeChanged, importMessage, launchLegacyImport,
+                        darkMode, onDarkModeChanged, importMessage, launchLegacyImport, legacyImported,
                         pinConfigured, onChangePin, onRemovePin,
                         backupMessage, startBackupExport, startBackupImport,
                         fontScale, onFontScaleChanged
@@ -2270,6 +2270,7 @@ private fun NativeSettingsScreen(
     onDarkModeChanged: (Boolean) -> Unit,
     importMessage: String?,
     onImportLegacy: () -> Unit,
+    legacyImported: Boolean,
     pinConfigured: Boolean,
     onChangePin: (String, String) -> Boolean,
     onRemovePin: (String) -> Boolean,
@@ -2348,8 +2349,12 @@ private fun NativeSettingsScreen(
                     "انقل المشتركين والملاحظات والدفاتر من التخزين المشفّر في الإصدار السابق إلى قاعدة التطبيق الأصلي.",
                     fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .7f)
                 )
-                Button(onClick = onImportLegacy, modifier = Modifier.fillMaxWidth()) {
-                    Text("استيراد بيانات الإصدار السابق")
+                Button(
+                    onClick = onImportLegacy,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !legacyImported
+                ) {
+                    Text(if (legacyImported) "تم نقل بيانات الإصدار السابق" else "استيراد بيانات الإصدار السابق")
                 }
                 importMessage?.let { Text(it, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp) }
             }
