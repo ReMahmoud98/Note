@@ -12,6 +12,7 @@ import android.graphics.Bitmap
 import java.io.File
 import android.net.Uri
 import android.os.Bundle
+import android.view.WindowManager
 import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -69,11 +70,16 @@ private val Danger = Color(0xFFB74343)
 class NativeNoteActivity : ComponentActivity() {
     private val requestedNoteId = mutableStateOf<String?>(null)
     private val newNoteRequested = mutableStateOf(false)
+    private val pinConfiguredState = mutableStateOf(false)
+    private val pinUnlockedState = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestedNoteId.value = intent?.getStringExtra("note_id")
         newNoteRequested.value = intent?.action == "com.note.journal.NEW_NOTE"
+        pinConfiguredState.value = NativePinSecurity.isConfigured(this)
+        pinUnlockedState.value = !pinConfiguredState.value
+        if (pinConfiguredState.value) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         createReminderChannel()
         setContent {
             val preferences = getSharedPreferences("note_native_ui", MODE_PRIVATE)
@@ -90,7 +96,33 @@ class NativeNoteActivity : ComponentActivity() {
                     requestedNoteId = requestedNoteId.value,
                     onRequestedNoteHandled = { requestedNoteId.value = null },
                     newNoteRequested = newNoteRequested.value,
-                    onNewNoteHandled = { newNoteRequested.value = false }
+                    onNewNoteHandled = { newNoteRequested.value = false },
+                    pinConfigured = pinConfiguredState.value,
+                    appLocked = pinConfiguredState.value && !pinUnlockedState.value,
+                    onVerifyPin = { pin ->
+                        val result = NativePinSecurity.verify(this@NativeNoteActivity, pin)
+                        if (result.accepted) pinUnlockedState.value = true
+                        result
+                    },
+                    onChangePin = { currentPin, newPin ->
+                        val oldPinValid = !NativePinSecurity.isConfigured(this@NativeNoteActivity) ||
+                            NativePinSecurity.verify(this@NativeNoteActivity, currentPin).accepted
+                        val changed = oldPinValid && NativePinSecurity.set(this@NativeNoteActivity, newPin)
+                        if (changed) {
+                            pinConfiguredState.value = true
+                            getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        }
+                        changed
+                    },
+                    onRemovePin = { currentPin ->
+                        val oldPinValid = NativePinSecurity.verify(this@NativeNoteActivity, currentPin).accepted
+                        val removed = oldPinValid && NativePinSecurity.clear(this@NativeNoteActivity)
+                        if (removed) {
+                            pinConfiguredState.value = false
+                            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        }
+                        removed
+                    }
                 )
             }
         }
@@ -158,7 +190,12 @@ private fun NativeNoteRoot(
     requestedNoteId: String?,
     onRequestedNoteHandled: () -> Unit,
     newNoteRequested: Boolean,
-    onNewNoteHandled: () -> Unit
+    onNewNoteHandled: () -> Unit,
+    pinConfigured: Boolean,
+    appLocked: Boolean,
+    onVerifyPin: (String) -> NativePinCheck,
+    onChangePin: (String, String) -> Boolean,
+    onRemovePin: (String) -> Boolean
 ) {
     val subscriberVm: NativeSubscribersViewModel = viewModel()
     val notesVm: NativeNotesViewModel = viewModel()
@@ -202,6 +239,9 @@ private fun NativeNoteRoot(
     }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        if (appLocked) {
+            NativeLockScreen(onVerifyPin = onVerifyPin)
+        } else {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             bottomBar = {
@@ -238,9 +278,13 @@ private fun NativeNoteRoot(
                         onNewNoteHandled
                     )
                     NativeTab.SUBSCRIBERS -> NativeSubscribersScreen(subscriberVm)
-                    NativeTab.SETTINGS -> NativeSettingsScreen(darkMode, onDarkModeChanged, importMessage, launchLegacyImport)
+                    NativeTab.SETTINGS -> NativeSettingsScreen(
+                        darkMode, onDarkModeChanged, importMessage, launchLegacyImport,
+                        pinConfigured, onChangePin, onRemovePin
+                    )
                 }
             }
+        }
         }
     }
 }
