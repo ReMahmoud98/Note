@@ -1,11 +1,16 @@
 package com.note.journal.nativeapp
 
 import android.app.Activity
+import android.app.DatePickerDialog
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.TimePickerDialog
 import android.content.Intent
 import android.graphics.Bitmap
 import java.io.File
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -46,6 +51,7 @@ import com.note.journal.MainActivity
 import java.text.DecimalFormat
 import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Calendar
 import java.util.Locale
 import java.util.UUID
 
@@ -56,8 +62,14 @@ private val InkLight = Color(0xFF20342D)
 private val Danger = Color(0xFFB74343)
 
 class NativeNoteActivity : ComponentActivity() {
+    private val requestedNoteId = mutableStateOf<String?>(null)
+    private val newNoteRequested = mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        requestedNoteId.value = intent?.getStringExtra("note_id")
+        newNoteRequested.value = intent?.action == "com.note.journal.NEW_NOTE"
+        createReminderChannel()
         setContent {
             val preferences = getSharedPreferences("note_native_ui", MODE_PRIVATE)
             var darkMode by rememberSaveable {
@@ -67,8 +79,33 @@ class NativeNoteActivity : ComponentActivity() {
                 preferences.edit().putBoolean("dark_mode", darkMode).apply()
             }
             NativeNoteTheme(darkMode) {
-                NativeNoteRoot(darkMode, onDarkModeChanged = { darkMode = it })
+                NativeNoteRoot(
+                    darkMode = darkMode,
+                    onDarkModeChanged = { darkMode = it },
+                    requestedNoteId = requestedNoteId.value,
+                    onRequestedNoteHandled = { requestedNoteId.value = null },
+                    newNoteRequested = newNoteRequested.value,
+                    onNewNoteHandled = { newNoteRequested.value = false }
+                )
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        requestedNoteId.value = intent.getStringExtra("note_id")
+        newNoteRequested.value = intent.action == "com.note.journal.NEW_NOTE"
+    }
+
+    private fun createReminderChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                "note_reminders",
+                "تذكيرات نوتة",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply { description = "التذكيرات التي تنشئها في تطبيق نوتة" }
+            getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
         }
     }
 }
@@ -110,7 +147,14 @@ private enum class NativeTab(val label: String) {
 }
 
 @Composable
-private fun NativeNoteRoot(darkMode: Boolean, onDarkModeChanged: (Boolean) -> Unit) {
+private fun NativeNoteRoot(
+    darkMode: Boolean,
+    onDarkModeChanged: (Boolean) -> Unit,
+    requestedNoteId: String?,
+    onRequestedNoteHandled: () -> Unit,
+    newNoteRequested: Boolean,
+    onNewNoteHandled: () -> Unit
+) {
     val subscriberVm: NativeSubscribersViewModel = viewModel()
     val notesVm: NativeNotesViewModel = viewModel()
     val subscribers by subscriberVm.subscribers.collectAsStateWithLifecycle()
@@ -120,6 +164,9 @@ private fun NativeNoteRoot(darkMode: Boolean, onDarkModeChanged: (Boolean) -> Un
     var importMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedTab by rememberSaveable { mutableStateOf(NativeTab.HOME.name) }
     val tab = NativeTab.valueOf(selectedTab)
+    LaunchedEffect(requestedNoteId) {
+        if (!requestedNoteId.isNullOrBlank()) selectedTab = NativeTab.NOTES.name
+    }
     val legacyImportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -178,7 +225,13 @@ private fun NativeNoteRoot(darkMode: Boolean, onDarkModeChanged: (Boolean) -> Un
                         onOpenSubscribers = { selectedTab = NativeTab.SUBSCRIBERS.name },
                         onOpenNotes = { selectedTab = NativeTab.NOTES.name }
                     )
-                    NativeTab.NOTES -> NativeNotesScreen(notesVm)
+                    NativeTab.NOTES -> NativeNotesScreen(
+                        notesVm,
+                        requestedNoteId,
+                        onRequestedNoteHandled,
+                        newNoteRequested,
+                        onNewNoteHandled
+                    )
                     NativeTab.SUBSCRIBERS -> NativeSubscribersScreen(subscriberVm)
                     NativeTab.SETTINGS -> NativeSettingsScreen(darkMode, onDarkModeChanged, importMessage, launchLegacyImport)
                 }
