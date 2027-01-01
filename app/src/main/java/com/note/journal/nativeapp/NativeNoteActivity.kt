@@ -1660,6 +1660,39 @@ private fun NoteEditorDialog(initial: NoteEntity, pinConfigured: Boolean, onDism
         mutableStateListOf<NativeTaskDraft>().apply { addAll(parseNativeTasks(initial.tasksJson)) }
     }
     var error by remember(initial.id) { mutableStateOf(false) }
+    var pdfBusy by remember(initial.id) { mutableStateOf(false) }
+    var pdfMessage by remember(initial.id) { mutableStateOf<String?>(null) }
+    val pdfLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/pdf")
+    ) { destination ->
+        if (destination != null) {
+            editorScope.launch {
+                pdfBusy = true
+                pdfMessage = null
+                val exportedBody = buildString {
+                    if (kind == "tasks") {
+                        taskItems.forEach { append(if (it.done) "✓ " else "□ ").append(it.text).append("\\n") }
+                    } else append(body)
+                    if (attachedImages.isNotEmpty()) append("\\n\\nالصور المرفقة: ").append(attachedImages.size)
+                    if (attachedAudio.isNotEmpty()) append("\\nالتسجيلات الصوتية: ").append(attachedAudio.size)
+                }
+                runCatching {
+                    NativePdfExporter.exportText(
+                        context,
+                        destination,
+                        title.ifBlank { "ملاحظة من نوتة" },
+                        exportedBody,
+                        category.ifBlank { "تصدير من نوتة" }
+                    )
+                }.onSuccess {
+                    pdfMessage = "تم حفظ ملف PDF."
+                }.onFailure {
+                    pdfMessage = it.message ?: "تعذّر تصدير الملاحظة."
+                }
+                pdfBusy = false
+            }
+        }
+    }
 
     fun addImage(uri: Uri) {
         if (attachedImages.size >= 8) {
@@ -2073,6 +2106,16 @@ private fun NoteEditorDialog(initial: NoteEntity, pinConfigured: Boolean, onDism
                     }
                 }
                 attachmentMessage?.let { Text(it, color = Danger, fontSize = 12.sp) }
+                OutlinedButton(
+                    onClick = { pdfLauncher.launch((title.ifBlank { "Note" }) + ".pdf") },
+                    enabled = !pdfBusy && !recording && !attachmentBusy,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Filled.Description, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text(if (pdfBusy) "جارٍ تجهيز PDF..." else "تصدير الملاحظة PDF")
+                }
+                pdfMessage?.let { Text(it, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     FilterChip(pinned, { pinned = !pinned }, label = { Text("تثبيت") })
                     FilterChip(favorite, { favorite = !favorite }, label = { Text("مفضلة") })
@@ -2283,6 +2326,33 @@ private fun NativeNotebookEditorDialog(
             addAll(parseNativeNotebookPages(initial.pagesJson))
         }
     }
+    val pdfScope = rememberCoroutineScope()
+    var pdfBusy by remember(initial.id) { mutableStateOf(false) }
+    var pdfMessage by remember(initial.id) { mutableStateOf<String?>(null) }
+    val pdfLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/pdf")
+    ) { destination ->
+        if (destination != null) {
+            pdfScope.launch {
+                pdfBusy = true
+                pdfMessage = null
+                val exportedBody = pages.mapIndexed { index, page ->
+                    "صفحة " + (index + 1) + ": " + page.title + "\\n\\n" + page.body
+                }.joinToString("\\n\\n------------------------------\\n\\n")
+                runCatching {
+                    NativePdfExporter.exportText(
+                        context, destination, title.ifBlank { "دفتر نوتة" },
+                        exportedBody, pages.size.toString() + " صفحات"
+                    )
+                }.onSuccess {
+                    pdfMessage = "تم حفظ الدفتر PDF."
+                }.onFailure {
+                    pdfMessage = it.message ?: "تعذّر تصدير الدفتر."
+                }
+                pdfBusy = false
+            }
+        }
+    }
     var error by remember(initial.id) { mutableStateOf<String?>(null) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
@@ -2351,6 +2421,16 @@ private fun NativeNotebookEditorDialog(
                     }
                 }
                 error?.let { Text(it, color = Danger, fontSize = 12.sp) }
+                OutlinedButton(
+                    onClick = { pdfLauncher.launch((title.ifBlank { "Notebook" }) + ".pdf") },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !pdfBusy && title.isNotBlank() && pages.isNotEmpty()
+                ) {
+                    Icon(Icons.Filled.Description, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text(if (pdfBusy) "جارٍ تجهيز PDF..." else "تصدير الدفتر PDF")
+                }
+                pdfMessage?.let { Text(it, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp) }
                 OutlinedButton(
                     onClick = {
                         val content = buildString {
