@@ -289,6 +289,51 @@ private fun NativeNoteRoot(
     }
 }
 
+
+@Composable
+private fun NativeLockScreen(onVerifyPin: (String) -> NativePinCheck) {
+    var pin by rememberSaveable { mutableStateOf("") }
+    var message by rememberSaveable { mutableStateOf<String?>(null) }
+    Column(
+        Modifier.fillMaxSize().padding(26.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Surface(shape = CircleShape, color = Forest.copy(alpha = .10f)) {
+            Icon(Icons.Filled.Lock, null, tint = Forest, modifier = Modifier.padding(20.dp).size(34.dp))
+        }
+        Spacer(Modifier.height(18.dp))
+        Text("نوتة مقفلة", fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        Text("أدخل رمز التطبيق للمتابعة", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f))
+        Spacer(Modifier.height(18.dp))
+        OutlinedTextField(
+            value = pin,
+            onValueChange = { if (it.length <= 12 && it.all(Char::isDigit)) { pin = it; message = null } },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("رمز PIN") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+            singleLine = true
+        )
+        message?.let { Text(it, color = Danger, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)) }
+        Spacer(Modifier.height(12.dp))
+        Button(
+            onClick = {
+                val result = onVerifyPin(pin)
+                if (result.accepted) {
+                    pin = ""
+                    message = null
+                } else {
+                    message = if (result.blockedUntil > System.currentTimeMillis()) {
+                        "محاولات كثيرة. حاول بعد " + ((result.blockedUntil - System.currentTimeMillis()) / 1000L + 1L) + " ثانية."
+                    } else "الرمز غير صحيح."
+                    pin = ""
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = pin.length in 4..12
+        ) { Text("فتح التطبيق") }
+    }
+}
 @Composable
 private fun NativeHomeScreen(
     subscriberCount: Int,
@@ -1236,8 +1281,16 @@ private fun NativeSettingsScreen(
     darkMode: Boolean,
     onDarkModeChanged: (Boolean) -> Unit,
     importMessage: String?,
-    onImportLegacy: () -> Unit
+    onImportLegacy: () -> Unit,
+    pinConfigured: Boolean,
+    onChangePin: (String, String) -> Boolean,
+    onRemovePin: (String) -> Boolean
 ) {
+    var showPinDialog by remember { mutableStateOf(false) }
+    var currentPin by remember { mutableStateOf("") }
+    var newPin by remember { mutableStateOf("") }
+    var confirmPin by remember { mutableStateOf("") }
+    var pinMessage by remember { mutableStateOf<String?>(null) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -1252,6 +1305,22 @@ private fun NativeSettingsScreen(
                     Text("تغيير مظهر التطبيق", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f), fontSize = 12.sp)
                 }
                 Switch(checked = darkMode, onCheckedChange = onDarkModeChanged)
+            }
+        }
+        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("قفل التطبيق", fontWeight = FontWeight.Bold)
+                Text(
+                    if (pinConfigured) "رمز PIN مفعّل لحماية التطبيق." else "أضف رمزاً من 4 إلى 12 رقماً لحماية الملاحظات والبيانات.",
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = .7f),
+                    fontSize = 12.sp
+                )
+                Button(onClick = {
+                    currentPin = ""; newPin = ""; confirmPin = ""; pinMessage = null; showPinDialog = true
+                }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (pinConfigured) "تغيير أو إزالة الرمز" else "تعيين رمز PIN")
+                }
+                pinMessage?.let { Text(it, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp) }
             }
         }
         Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
@@ -1277,8 +1346,67 @@ private fun NativeSettingsScreen(
             }
         }
         Text(
-            "نقل وظائف النسخ الاحتياطي والتذكيرات والمسح الضوئي قيد الاستكمال قبل تحويل هذه الشاشة إلى نقطة التشغيل الرئيسية.",
+            "ما زالت وظائف النسخ الاحتياطي والمرفقات والدفاتر قيد النقل إلى الواجهة الأصلية.",
             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .58f)
+        )
+    }
+    if (showPinDialog) {
+        AlertDialog(
+            onDismissRequest = { showPinDialog = false },
+            title = { Text(if (pinConfigured) "تغيير رمز القفل" else "تعيين رمز القفل") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (pinConfigured) {
+                        OutlinedTextField(
+                            currentPin, { currentPin = it.filter(Char::isDigit).take(12) },
+                            label = { Text("الرمز الحالي") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                            singleLine = true
+                        )
+                    }
+                    OutlinedTextField(
+                        newPin, { newPin = it.filter(Char::isDigit).take(12) },
+                        label = { Text("الرمز الجديد") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        confirmPin, { confirmPin = it.filter(Char::isDigit).take(12) },
+                        label = { Text("تأكيد الرمز") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        singleLine = true
+                    )
+                    pinMessage?.let { Text(it, color = Danger, fontSize = 12.sp) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    when {
+                        newPin.length !in 4..12 -> pinMessage = "استخدم رمزاً من 4 إلى 12 رقماً."
+                        newPin != confirmPin -> pinMessage = "تأكيد الرمز غير مطابق."
+                        onChangePin(currentPin, newPin) -> {
+                            pinMessage = "تم حفظ رمز القفل."
+                            showPinDialog = false
+                        }
+                        else -> pinMessage = "الرمز الحالي غير صحيح أو تعذّر حفظ الرمز."
+                    }
+                }) { Text("حفظ الرمز") }
+            },
+            dismissButton = {
+                Row {
+                    if (pinConfigured) {
+                        TextButton(onClick = {
+                            if (onRemovePin(currentPin)) {
+                                pinMessage = "تمت إزالة الرمز."
+                                showPinDialog = false
+                            } else {
+                                pinMessage = "الرمز الحالي غير صحيح."
+                            }
+                        }) { Text("إزالة الرمز", color = Danger) }
+                    }
+                    TextButton(onClick = { showPinDialog = false }) { Text("إلغاء") }
+                }
+            }
         )
     }
 }
