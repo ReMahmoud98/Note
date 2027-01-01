@@ -122,6 +122,7 @@ class NativeNoteActivity : ComponentActivity() {
                     fontScale = fontScale,
                     onFontScaleChanged = { fontScale = it },
                     requestedNoteId = requestedNoteId.value,
+                    onOpenNote = { requestedNoteId.value = it },
                     onRequestedNoteHandled = { requestedNoteId.value = null },
                     newNoteRequested = newNoteRequested.value,
                     onNewNoteHandled = { newNoteRequested.value = false },
@@ -274,6 +275,7 @@ private fun NativeNoteRoot(
     fontScale: Float,
     onFontScaleChanged: (Float) -> Unit,
     requestedNoteId: String?,
+    onOpenNote: (String) -> Unit,
     onRequestedNoteHandled: () -> Unit,
     newNoteRequested: Boolean,
     onNewNoteHandled: () -> Unit,
@@ -428,12 +430,9 @@ private fun NativeNoteRoot(
                         pinConfigured,
                         onVerifyPin
                     )
-                    NativeTab.CALENDAR -> NativeCalendarScreen(notesVm) { note ->
-                        if (note.locked) {
-                            selectedTab = NativeTab.NOTES.name
-                        } else {
-                            selectedTab = NativeTab.NOTES.name
-                        }
+                    NativeTab.CALENDAR -> NativeCalendarScreen(notesVm) { noteId ->
+                        onOpenNote(noteId)
+                        selectedTab = NativeTab.NOTES.name
                     }
                     NativeTab.NOTEBOOKS -> NativeNotebooksScreen(notebooksVm)
                     NativeTab.SUBSCRIBERS -> NativeSubscribersScreen(subscriberVm)
@@ -2073,7 +2072,6 @@ private fun NoteEditorDialog(initial: NoteEntity, pinConfigured: Boolean, onDism
                     }
                 }
                 attachmentMessage?.let { Text(it, color = Danger, fontSize = 12.sp) }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     FilterChip(pinned, { pinned = !pinned }, label = { Text("تثبيت") })
                     FilterChip(favorite, { favorite = !favorite }, label = { Text("مفضلة") })
