@@ -123,7 +123,10 @@ class NativeNoteActivity : ComponentActivity() {
                             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                         }
                         removed
-                    }
+                    },
+                    backupMessage = backupMessage,
+                    onStartBackupExport = { startBackupExport() },
+                    onStartBackupImport = { backupImportLauncher.launch("application/json") }
                 )
             }
         }
@@ -1625,7 +1628,10 @@ private fun NativeSettingsScreen(
     onImportLegacy: () -> Unit,
     pinConfigured: Boolean,
     onChangePin: (String, String) -> Boolean,
-    onRemovePin: (String) -> Boolean
+    onRemovePin: (String) -> Boolean,
+    backupMessage: String?,
+    onStartBackupExport: () -> Unit,
+    onStartBackupImport: () -> Unit
 ) {
     var showPinDialog by remember { mutableStateOf(false) }
     var currentPin by remember { mutableStateOf("") }
@@ -1686,8 +1692,24 @@ private fun NativeSettingsScreen(
                 importMessage?.let { Text(it, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp) }
             }
         }
+        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("النسخ الاحتياطي المشفّر", fontWeight = FontWeight.Bold)
+                Text(
+                    "تصدير أو استعادة المشتركين والملاحظات والمرفقات والدفاتر بكلمة مرور خاصة.",
+                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .7f)
+                )
+                Button(onClick = onStartBackupExport, modifier = Modifier.fillMaxWidth()) {
+                    Text("إنشاء نسخة احتياطية")
+                }
+                OutlinedButton(onClick = onStartBackupImport, modifier = Modifier.fillMaxWidth()) {
+                    Text("استعادة نسخة احتياطية")
+                }
+                backupMessage?.let { Text(it, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp) }
+            }
+        }
         Text(
-            "ما زالت وظائف النسخ الاحتياطي والمرفقات والدفاتر قيد النقل إلى الواجهة الأصلية.",
+            "المرفقات الصوتية والصور محفوظة في سجل النسخ الاحتياطي. ما زالت واجهات عرضها وتحريرها قيد النقل.",
             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .58f)
         )
     }
