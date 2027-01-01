@@ -278,7 +278,9 @@ private fun NativeNoteRoot(
                         requestedNoteId,
                         onRequestedNoteHandled,
                         newNoteRequested,
-                        onNewNoteHandled
+                        onNewNoteHandled,
+                        pinConfigured,
+                        onVerifyPin
                     )
                     NativeTab.NOTEBOOKS -> NativeNotebooksScreen(notebooksVm)
                     NativeTab.SUBSCRIBERS -> NativeSubscribersScreen(subscriberVm)
@@ -981,7 +983,7 @@ private fun NativeNotesScreen(
 }
 
 @Composable
-private fun NoteEditorDialog(initial: NoteEntity, onDismiss: () -> Unit, onSave: (NoteEntity) -> Unit) {
+private fun NoteEditorDialog(initial: NoteEntity, pinConfigured: Boolean, onDismiss: () -> Unit, onSave: (NoteEntity) -> Unit) {
     val context = LocalContext.current
     var title by remember(initial.id) { mutableStateOf(initial.title) }
     var body by remember(initial.id) { mutableStateOf(initial.body) }
@@ -991,6 +993,7 @@ private fun NoteEditorDialog(initial: NoteEntity, onDismiss: () -> Unit, onSave:
     var repeatRule by remember(initial.id) { mutableStateOf(initial.repeatRule) }
     var pinned by remember(initial.id) { mutableStateOf(initial.pinned) }
     var favorite by remember(initial.id) { mutableStateOf(initial.favorite) }
+    var locked by remember(initial.id) { mutableStateOf(initial.locked) }
     var taskInput by remember(initial.id) { mutableStateOf("") }
     val taskItems = remember(initial.id) {
         mutableStateListOf<NativeTaskDraft>().apply { addAll(parseNativeTasks(initial.tasksJson)) }
@@ -1084,6 +1087,16 @@ private fun NoteEditorDialog(initial: NoteEntity, onDismiss: () -> Unit, onSave:
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     FilterChip(pinned, { pinned = !pinned }, label = { Text("تثبيت") })
                     FilterChip(favorite, { favorite = !favorite }, label = { Text("مفضلة") })
+                    FilterChip(
+                        locked,
+                        { if (!locked || pinConfigured) locked = !locked },
+                        enabled = pinConfigured || locked,
+                        label = { Text("قفل") }
+                    )
+                }
+                if (locked && !pinConfigured) {
+                    Text("يجب تعيين رمز PIN من الإعدادات قبل قفل الملاحظة.", color = Danger, fontSize = 11.sp)
+                    locked = false
                 }
                 HorizontalDivider()
                 Text("التذكير", fontWeight = FontWeight.Bold)
@@ -1124,6 +1137,7 @@ private fun NoteEditorDialog(initial: NoteEntity, onDismiss: () -> Unit, onSave:
                                 tasksJson = encodeNativeTasks(taskItems),
                                 pinned = pinned,
                                 favorite = favorite,
+                                locked = locked && pinConfigured,
                                 reminderAt = safeReminder,
                                 repeatRule = if (safeReminder > 0L) repeatRule else "none"
                             ))
