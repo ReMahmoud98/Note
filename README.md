@@ -1,8 +1,14 @@
 # Note — Android Notes, Journal & Tasks
 
-An offline-first Android productivity notebook with Arabic and English interfaces.
+An offline-first Android productivity notebook with Arabic and English interfaces. The active user interface is being migrated to native Kotlin and Jetpack Compose; the legacy WebView is retained only as a one-time encrypted-data migration bridge.
 
-## Features in this version
+## Native Android interface migration (in progress)
+- `nativeapp/NativeNoteActivity.kt` is now the launcher and contains native Compose screens for home, notes, tasks, notebooks, calendar, subscribers, and settings.
+- Subscriber records, note/task lists, multi-page notebooks, camera/gallery ledger OCR, image/audio attachments, Arabic voice dictation, reminders, PIN protection, encrypted backup/restore, CSV export, and RTL PDF export are being moved into native Android components.
+- `MainActivity.java` and the HTML/CSS/JavaScript assets remain only as an internal bridge to export and import the old encrypted local database on the first native launch. The legacy database is not deleted by migration.
+- The native conversion is not yet build-verified or device-tested. Do not treat the current `main` source state as a released APK until an authorized build and device validation are completed.
+
+## Features in the legacy and native implementations
 - Arabic RTL and English LTR with live language switching.
 - Refreshed responsive home screen and a unified side drawer for notebooks, subscriber records, calendar, notes, tasks, favorites, archive, trash, and settings.
 - Localized Android home-screen quick-note widget.
@@ -48,7 +54,11 @@ An offline-first Android productivity notebook with Arabic and English interface
 - `app/src/main/assets/index.html`: lightweight app shell and restrictive offline Content Security Policy.
 - `app/src/main/assets/app.css`: responsive themes, layouts, and shared component styles.
 - `app/src/main/assets/app.js`: bilingual UI, editor, templates, navigation, and local data layer.
-- `app/src/main/java/com/note/journal/MainActivity.java`: Android WebView host, dialer/camera integration, and on-device Arabic OCR.
+- `app/src/main/java/com/note/journal/nativeapp/NativeNoteActivity.kt`: native Android launcher and Compose screens; subscriber scan, editor, notebooks, calendar, settings, reminders and migration handoff.
+- `app/src/main/java/com/note/journal/nativeapp/NativeDatabase.kt`: encrypted Room/SQLCipher storage for subscribers, notes and notebooks.
+- `app/src/main/java/com/note/journal/nativeapp/NativeBackupManager.kt`: encrypted export and restore compatible with the legacy backup format.
+- `app/src/main/java/com/note/journal/nativeapp/LedgerOcrEngine.kt`: on-device Arabic/English table OCR.
+- `app/src/main/java/com/note/journal/MainActivity.java`: internal legacy WebView bridge used only to export encrypted old data during one-time migration.
 - `app/src/main/res/xml/note_file_paths.xml`: private cache access for camera scans.
 - `app/src/main/java/com/note/journal/ReminderReceiver.java`: notification delivery and reboot recovery.
 - `app/src/main/java/com/note/journal/ReminderSchedule.java`: shared recurrence rules for reminders.
