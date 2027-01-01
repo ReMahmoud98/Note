@@ -184,8 +184,20 @@ public class MainActivity extends FragmentActivity {
         nativeMigrationResultSent = true;
         Intent result = new Intent();
         if (json != null && !json.isEmpty() && error == null) {
-            result.putExtra("native_data_json", json);
-            setResult(RESULT_OK, result);
+            try {
+                String encrypted = new NoteBridge().encryptData(json);
+                if (encrypted == null || encrypted.isEmpty()) throw new IllegalStateException("Could not encrypt migration payload");
+                File exportFile = File.createTempFile("note-native-migration-", ".enc", getCacheDir());
+                try (FileOutputStream output = new FileOutputStream(exportFile)) {
+                    output.write(encrypted.getBytes(StandardCharsets.UTF_8));
+                    output.flush();
+                }
+                result.putExtra("native_encrypted_export_path", exportFile.getAbsolutePath());
+                setResult(RESULT_OK, result);
+            } catch (Exception exception) {
+                result.putExtra("native_migration_error", "تعذّر تجهيز ملف نقل البيانات المشفّر.");
+                setResult(RESULT_CANCELED, result);
+            }
         } else {
             result.putExtra("native_migration_error",
                 error == null ? "تعذّر نقل البيانات من الإصدار السابق." : error);
