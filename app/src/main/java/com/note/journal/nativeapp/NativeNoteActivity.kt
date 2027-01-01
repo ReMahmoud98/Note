@@ -1,6 +1,8 @@
 package com.note.journal.nativeapp
 
+import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
 import android.app.DatePickerDialog
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -15,6 +17,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
+import androidx.core.content.ContextCompat
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -724,6 +727,7 @@ private fun NativeNotesScreen(
 ) {
     val context = LocalContext.current
     val notes by viewModel.notes.collectAsStateWithLifecycle()
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     var query by rememberSaveable { mutableStateOf("") }
     var editing by remember { mutableStateOf<NoteEntity?>(null) }
     var deleting by remember { mutableStateOf<NoteEntity?>(null) }
@@ -847,6 +851,11 @@ private fun NativeNotesScreen(
                         context, saved.id, saved.title.ifBlank { "نوتة" }, body,
                         saved.reminderAt, saved.repeatRule
                     )
+                    if (Build.VERSION.SDK_INT >= 33 &&
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
                 } else {
                     NativeReminderScheduler.cancel(context, saved.id)
                 }
