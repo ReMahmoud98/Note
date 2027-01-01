@@ -767,7 +767,9 @@ private fun NativeSubscribersScreen(viewModel: NativeSubscribersViewModel) {
                 scanError = "يوجد سجل محدد من دون اسم. أكمل الاسم قبل الحفظ."
                 return
             }
-            if (amount == null || amount < 0.0 || accumulated == null) {
+            if (amount == null || amount < 0.0 || amount > 1_000_000_000_000.0 ||
+                accumulated == null || kotlin.math.abs(accumulated) > 1_000_000_000_000.0
+            ) {
                 scanError = "راجع المبلغ والمتأخرات في السجل المحدد."
                 return
             }
@@ -1068,8 +1070,8 @@ private fun SubscriberEditorDialog(initial: SubscriberEntity, onDismiss: () -> U
                             val parsedAccumulated = accumulated.trim().replace(',', '.').toDoubleOrNull()
                             when {
                                 name.isBlank() -> error = "يرجى إدخال اسم المشترك."
-                                parsedAmount == null || parsedAmount < 0.0 -> error = "أدخل مبلغاً صحيحاً."
-                                parsedAccumulated == null || kotlin.math.abs(parsedAccumulated) > 1_000_000_000_000.0 -> error = "أدخل قيمة صحيحة للمتراكم."
+                                parsedAmount == null || parsedAmount < 0.0 || parsedAmount > 1_000_000_000_000.0 -> error = "أدخل مبلغاً صحيحاً ضمن الحد المسموح."
+                                parsedAccumulated == null || kotlin.math.abs(parsedAccumulated) > 1_000_000_000_000.0 -> error = "أدخل قيمة صحيحة للمتراكم ضمن الحد المسموح."
                                 else -> onSave(initial.copy(
                                     fullName = name.trim(), phone = normalizeLocalPhone(phone.trim()), address = address.trim(),
                                     amount = parsedAmount, accumulated = parsedAccumulated,
@@ -1747,7 +1749,7 @@ private fun NoteEditorDialog(initial: NoteEntity, pinConfigured: Boolean, onDism
                 }
                 if (attachedImages.isNotEmpty()) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(attachedImages, key = { it.hashCode() }) { encoded ->
+                        items(attachedImages) { encoded ->
                             val thumbnail by produceState<Bitmap?>(initialValue = null, key1 = encoded) {
                                 value = NativeImageAttachments.thumbnail(context, encoded, 220)
                             }
