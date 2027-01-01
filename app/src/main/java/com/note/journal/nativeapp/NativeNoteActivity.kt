@@ -464,14 +464,6 @@ private fun NativeNoteRoot(
                                     }
                                 }
                                 val summary = NativeBackupManager.restoreEncryptedBackup(context, envelope, password)
-                                val restoredNotes = NativeDatabase.get(context).noteDao().getAll()
-                                restoredNotes.filter { !it.deleted && it.reminderAt > System.currentTimeMillis() }.forEach { note ->
-                                    NativeReminderScheduler.schedule(
-                                        context, note.id, note.title.ifBlank { "نوتة" },
-                                        note.body.ifBlank { note.tasksJson.take(120) },
-                                        note.reminderAt, note.repeatRule
-                                    )
-                                }
                                 "تمت الاستعادة: " + summary.subscribers + " مشترك، " +
                                     summary.notes + " ملاحظة، و" + summary.notebooks + " دفتر."
                             } catch (error: Exception) {
