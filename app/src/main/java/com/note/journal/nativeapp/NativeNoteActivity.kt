@@ -10,6 +10,8 @@ import android.app.TimePickerDialog
 import android.content.Intent
 import android.graphics.Bitmap
 import android.media.MediaRecorder
+import android.media.MediaPlayer
+import android.util.Base64
 import android.speech.RecognizerIntent
 import java.io.File
 import android.net.Uri
@@ -45,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -1282,6 +1285,8 @@ private fun NoteEditorDialog(initial: NoteEntity, pinConfigured: Boolean, onDism
     var mediaRecorder by remember(initial.id) { mutableStateOf<MediaRecorder?>(null) }
     var audioTempFile by remember(initial.id) { mutableStateOf<File?>(null) }
     var recording by remember(initial.id) { mutableStateOf(false) }
+    var activeAudioPlayer by remember(initial.id) { mutableStateOf<MediaPlayer?>(null) }
+    var audioPlaybackFile by remember(initial.id) { mutableStateOf<File?>(null) }
     var attachmentBusy by remember(initial.id) { mutableStateOf(false) }
     var attachmentMessage by remember(initial.id) { mutableStateOf<String?>(null) }
     var body by remember(initial.id) { mutableStateOf(initial.body) }
@@ -1341,6 +1346,42 @@ private fun NoteEditorDialog(initial: NoteEntity, pinConfigured: Boolean, onDism
         }
     }
 
+    fun playAttachedAudio(dataUrl: String) {
+        runCatching {
+            activeAudioPlayer?.let { player ->
+                runCatching { player.stop() }
+                player.release()
+            }
+            audioPlaybackFile?.delete()
+            val marker = dataUrl.indexOf(',')
+            require(marker > 0) { "ملف التسجيل غير صالح." }
+            val bytes = Base64.decode(dataUrl.substring(marker + 1), Base64.DEFAULT)
+            val directory = File(context.cacheDir, "native-note-audio-playback")
+            if (!directory.exists() && !directory.mkdirs()) error("تعذّر تجهيز تشغيل التسجيل.")
+            val file = File.createTempFile("note_play_", ".mp4", directory)
+            file.writeBytes(bytes)
+            val player = MediaPlayer()
+            player.setDataSource(file.absolutePath)
+            player.setOnPreparedListener { it.start() }
+            player.setOnCompletionListener {
+                it.release()
+                if (activeAudioPlayer === it) activeAudioPlayer = null
+                file.delete()
+                if (audioPlaybackFile == file) audioPlaybackFile = null
+            }
+            player.setOnErrorListener { it, _, _ ->
+                it.release()
+                if (activeAudioPlayer === it) activeAudioPlayer = null
+                file.delete()
+                if (audioPlaybackFile == file) audioPlaybackFile = null
+                true
+            }
+            audioPlaybackFile = file
+            activeAudioPlayer = player
+            player.prepareAsync()
+        }.onFailure { attachmentMessage = it.message ?: "تعذّر تشغيل التسجيل." }
+    }
+
     fun beginAudioRecording() {
         if (attachedAudio.size >= 4) {
             attachmentMessage = "وصلت إلى الحد الأقصى للتسجيلات الصوتية."
@@ -1394,6 +1435,11 @@ private fun NoteEditorDialog(initial: NoteEntity, pinConfigured: Boolean, onDism
                 runCatching { active.reset() }
                 runCatching { active.release() }
             }
+            activeAudioPlayer?.let { player ->
+                runCatching { player.stop() }
+                runCatching { player.release() }
+            }
+            audioPlaybackFile?.delete()
             audioTempFile?.delete()
             cameraImageFile?.delete()
         }
@@ -1583,10 +1629,13 @@ private fun NoteEditorDialog(initial: NoteEntity, pinConfigured: Boolean, onDism
                 if (recording) {
                     Text("جارٍ التسجيل… اضغط إيقاف لحفظ الملف.", color = Danger, fontSize = 12.sp)
                 }
-                attachedAudio.forEachIndexed { index, _ ->
+                attachedAudio.forEachIndexed { index, encoded ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.AudioFile, null, tint = Forest)
                         Text("تسجيل صوتي " + (index + 1), Modifier.weight(1f), fontSize = 13.sp)
+                        IconButton(onClick = { playAttachedAudio(encoded) }) {
+                            Icon(Icons.Filled.PlayArrow, "تشغيل التسجيل", tint = Forest)
+                        }
                         IconButton(onClick = { attachedAudio.removeAt(index) }) {
                             Icon(Icons.Filled.Close, "حذف التسجيل", tint = Danger)
                         }
