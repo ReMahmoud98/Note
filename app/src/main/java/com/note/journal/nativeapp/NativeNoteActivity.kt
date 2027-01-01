@@ -54,6 +54,8 @@ import java.util.Date
 import java.util.Calendar
 import java.util.Locale
 import java.util.UUID
+import org.json.JSONArray
+import org.json.JSONObject
 
 private val Forest = Color(0xFF126B55)
 private val Gold = Color(0xFFC49A43)
@@ -796,8 +798,22 @@ private fun NativeNotesScreen(
                                     color = Forest, fontSize = 11.sp
                                 )
                             }
-                            if (!note.locked && note.body.isNotBlank()) {
+                            if (!note.locked && note.kind == "tasks") {
+                                val tasks = parseNativeTasks(note.tasksJson)
+                                val completedTasks = tasks.count { it.done }
+                                Text(
+                                    completedTasks.toString() + " / " + tasks.size + " مهام مكتملة",
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = .72f),
+                                    fontSize = 12.sp
+                                )
+                            } else if (!note.locked && note.body.isNotBlank()) {
                                 Text(note.body.take(180), color = MaterialTheme.colorScheme.onSurface.copy(alpha = .72f), fontSize = 13.sp)
+                            }
+                            if (note.pinned || note.favorite) {
+                                Text(
+                                    listOfNotNull(if (note.pinned) "مثبتة" else null, if (note.favorite) "مفضلة" else null).joinToString(" · "),
+                                    color = Gold, fontSize = 10.sp
+                                )
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 val reminderLabel = if (note.reminderAt > System.currentTimeMillis()) " · تذكير" else ""
@@ -871,6 +887,12 @@ private fun NoteEditorDialog(initial: NoteEntity, onDismiss: () -> Unit, onSave:
     var kind by remember(initial.id) { mutableStateOf(initial.kind) }
     var reminderAt by remember(initial.id) { mutableLongStateOf(initial.reminderAt) }
     var repeatRule by remember(initial.id) { mutableStateOf(initial.repeatRule) }
+    var pinned by remember(initial.id) { mutableStateOf(initial.pinned) }
+    var favorite by remember(initial.id) { mutableStateOf(initial.favorite) }
+    var taskInput by remember(initial.id) { mutableStateOf("") }
+    val taskItems = remember(initial.id) {
+        mutableStateListOf<NativeTaskDraft>().apply { addAll(parseNativeTasks(initial.tasksJson)) }
+    }
     var error by remember(initial.id) { mutableStateOf(false) }
 
     fun chooseReminderDate() {
@@ -920,7 +942,47 @@ private fun NoteEditorDialog(initial: NoteEntity, onDismiss: () -> Unit, onSave:
                 }
                 OutlinedTextField(title, { title = it; error = false }, Modifier.fillMaxWidth(), label = { Text("العنوان") }, singleLine = true)
                 OutlinedTextField(category, { category = it }, Modifier.fillMaxWidth(), label = { Text("التصنيف") }, singleLine = true)
-                OutlinedTextField(body, { body = it }, Modifier.fillMaxWidth().height(230.dp), label = { Text("المحتوى") })
+                if (kind != "tasks") {
+                    OutlinedTextField(body, { body = it }, Modifier.fillMaxWidth().height(230.dp), label = { Text("المحتوى") })
+                } else {
+                    Text("قائمة المهام", fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = taskInput,
+                            onValueChange = { taskInput = it },
+                            modifier = Modifier.weight(1f),
+                            label = { Text("مهمة جديدة") },
+                            singleLine = true
+                        )
+                        IconButton(onClick = {
+                            if (taskInput.isNotBlank()) {
+                                taskItems.add(NativeTaskDraft(taskInput.trim(), false))
+                                taskInput = ""
+                            }
+                        }) { Icon(Icons.Filled.Add, contentDescription = "إضافة مهمة", tint = Forest) }
+                    }
+                    taskItems.forEachIndexed { index, task ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = task.done,
+                                onCheckedChange = { checked -> taskItems[index] = task.copy(done = checked) }
+                            )
+                            Text(
+                                task.text,
+                                modifier = Modifier.weight(1f),
+                                color = if (task.done) MaterialTheme.colorScheme.onSurface.copy(alpha = .55f) else MaterialTheme.colorScheme.onSurface
+                            )
+                            IconButton(onClick = { taskItems.removeAt(index) }) {
+                                Icon(Icons.Filled.Close, contentDescription = "حذف المهمة", tint = Danger)
+                            }
+                        }
+                    }
+                    if (taskItems.isEmpty()) Text("أضف المهام إلى القائمة.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f), fontSize = 12.sp)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FilterChip(pinned, { pinned = !pinned }, label = { Text("تثبيت") })
+                    FilterChip(favorite, { favorite = !favorite }, label = { Text("مفضلة") })
+                }
                 HorizontalDivider()
                 Text("التذكير", fontWeight = FontWeight.Bold)
                 Text(
@@ -953,8 +1015,14 @@ private fun NoteEditorDialog(initial: NoteEntity, onDismiss: () -> Unit, onSave:
                         else {
                             val safeReminder = reminderAt.takeIf { it > System.currentTimeMillis() } ?: 0L
                             onSave(initial.copy(
-                                title = title.trim(), body = body, category = category.trim(),
-                                kind = kind, reminderAt = safeReminder,
+                                title = title.trim(),
+                                body = body,
+                                category = category.trim(),
+                                kind = kind,
+                                tasksJson = encodeNativeTasks(taskItems),
+                                pinned = pinned,
+                                favorite = favorite,
+                                reminderAt = safeReminder,
                                 repeatRule = if (safeReminder > 0L) repeatRule else "none"
                             ))
                         }
@@ -1161,6 +1229,26 @@ private fun NativeSettingsScreen(
         )
     }
 }
+
+private data class NativeTaskDraft(val text: String, val done: Boolean)
+
+private fun parseNativeTasks(raw: String): List<NativeTaskDraft> = runCatching {
+    val json = JSONArray(raw)
+    buildList {
+        for (index in 0 until json.length()) {
+            val task = json.optJSONObject(index) ?: continue
+            val text = task.optString("text").trim()
+            if (text.isNotBlank()) add(NativeTaskDraft(text.take(1000), task.optBoolean("done")))
+        }
+    }.take(500)
+}.getOrDefault(emptyList())
+
+private fun encodeNativeTasks(tasks: List<NativeTaskDraft>): String =
+    JSONArray().apply {
+        tasks.take(500).forEach { task ->
+            put(JSONObject().put("text", task.text.take(1000)).put("done", task.done))
+        }
+    }.toString()
 
 private fun formatAmount(value: Double): String = DecimalFormat("#,##0.##").format(value)
 
