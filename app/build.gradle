@@ -67,6 +67,9 @@ dependencies {
     implementation 'androidx.room:room-runtime:2.6.1'
     implementation 'androidx.room:room-ktx:2.6.1'
     kapt 'androidx.room:room-compiler:2.6.1'
+    // Encrypt the native Room database at rest.
+    implementation 'net.zetetic:sqlcipher-android:4.22.0@aar'
+    implementation 'androidx.sqlite:sqlite:2.7.0'
 
     implementation 'androidx.biometric:biometric:1.1.0'
     implementation 'androidx.fragment:fragment:1.6.2'
