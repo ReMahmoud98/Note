@@ -11,6 +11,10 @@ android {
     namespace 'com.note.journal'
     compileSdk 35
 
+    buildFeatures {
+        compose true
+    }
+
     defaultConfig {
         applicationId 'com.note.journal'
         minSdk 26
