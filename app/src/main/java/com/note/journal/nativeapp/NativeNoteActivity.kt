@@ -606,6 +606,24 @@ private fun NativeSubscribersScreen(viewModel: NativeSubscribersViewModel) {
     val context = LocalContext.current
     val records by viewModel.subscribers.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    var csvMessage by remember { mutableStateOf<String?>(null) }
+    val csvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri != null) {
+            scope.launch {
+                csvMessage = try {
+                    val csv = NativeSubscriberCsv.create(records)
+                    withContext(Dispatchers.IO) {
+                        val output = context.contentResolver.openOutputStream(uri)
+                            ?: error("تعذّر فتح ملف CSV.")
+                        output.use { it.write(csv.toByteArray(Charsets.UTF_8)) }
+                    }
+                    "تم تصدير سجل المشتركين."
+                } catch (error: Exception) {
+                    error.message ?: "تعذّر تصدير CSV."
+                }
+            }
+        }
+    }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf("all") }
     var editing by remember { mutableStateOf<SubscriberEntity?>(null) }
@@ -758,6 +776,15 @@ private fun NativeSubscribersScreen(viewModel: NativeSubscribersViewModel) {
                 Text("تصوير كشف")
             }
         }
+        OutlinedButton(
+            onClick = { csvLauncher.launch("Note-subscribers.csv") },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(Icons.Filled.FileDownload, null, modifier = Modifier.size(17.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("تصدير سجل المشتركين CSV")
+        }
+        csvMessage?.let { Text(it, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp) }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             NativeSmallStat("عدد المشتركين", records.size.toString(), Modifier.weight(1f))
