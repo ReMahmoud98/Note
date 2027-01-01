@@ -364,7 +364,7 @@ assert.match(nativeBackup, /AES-256-GCM/);
 assert.match(nativeBackup, /database\.withTransaction/);
 assert.match(nativeBackup, /root\.has\("notes"\)/, "valid empty backup files remain restorable");
 assert.match(legacyImporter, /note_local_data_aes_gcm/);
-assert.match(legacyImporter, /NativeDataImporter/ === undefined ? /never-match/ : /never-match/); // keep source test deterministic
+assert.match(legacyImporter, /LEGACY_DATA_KEY_ALIAS = "note_local_data_aes_gcm"/);
 assert.match(legacyImporter, /database\.withTransaction/);
 assert.match(legacyImporter, /reminderAt = item\.time\("reminder", 0L\)/);
 assert.match(nativePin, /PBKDF2WithHmacSHA256/);
