@@ -1,0 +1,130 @@
+package com.note.journal.nativeapp
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import androidx.room.withTransaction
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+data class LegacyImportSummary(
+    val subscribers: Int,
+    val notes: Int,
+    val notebooks: Int
+)
+
+object LegacyDataImporter {
+    private const val PREFS = "note_native_migration"
+    private const val COMPLETED = "legacy_data_imported"
+
+    suspend fun import(context: Context, json: String): LegacyImportSummary = withContext(Dispatchers.IO) {
+        val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        check(!preferences.getBoolean(COMPLETED, false)) {
+            "تم استيراد بيانات الإصدار السابق من قبل."
+        }
+
+        val root = JSONObject(json)
+        val subscriberArray = root.optJSONArray("subscribers") ?: JSONArray()
+        val noteArray = root.optJSONArray("notes") ?: JSONArray()
+        val notebookArray = root.optJSONArray("notebooks") ?: JSONArray()
+
+        val subscribers = buildList {
+            for (index in 0 until subscriberArray.length()) {
+                val item = subscriberArray.optJSONObject(index) ?: continue
+                val name = item.optString("fullName").trim()
+                if (name.isBlank()) continue
+                add(
+                    SubscriberEntity(
+                        id = item.optString("id").ifBlank { "legacy-sub-$index" },
+                        fullName = name.take(160),
+                        address = item.optString("address").take(500),
+                        phone = item.optString("phone").take(60),
+                        amount = item.number("amount").coerceIn(0.0, 1_000_000_000_000.0),
+                        accumulated = item.number("accumulated").coerceIn(-1_000_000_000_000.0, 1_000_000_000_000.0),
+                        status = if (item.optString("status") == "disconnected") "disconnected" else "active",
+                        required = item.optString("required").take(1200),
+                        notes = item.optString("notes").take(4000),
+                        createdAt = item.time("created"),
+                        updatedAt = item.time("updated")
+                    )
+                )
+            }
+        }
+
+        val notes = buildList {
+            for (index in 0 until noteArray.length()) {
+                val item = noteArray.optJSONObject(index) ?: continue
+                add(
+                    NoteEntity(
+                        id = item.optString("id").ifBlank { "legacy-note-$index" },
+                        title = item.optString("title").take(300),
+                        body = item.optString("body").take(250_000),
+                        category = item.optString("tag").take(100),
+                        kind = item.optString("type").takeIf { it in setOf("notes", "journal", "tasks") } ?: "notes",
+                        priority = item.optString("priority").takeIf { it in setOf("low", "normal", "high") } ?: "normal",
+                        pinned = item.optBoolean("pin"),
+                        favorite = item.optBoolean("fav"),
+                        archived = item.optBoolean("archived"),
+                        deleted = item.optBoolean("deleted"),
+                        tasksJson = item.optJSONArray("tasks")?.toString() ?: "[]",
+                        imagesJson = item.optJSONArray("images")?.toString() ?: "[]",
+                        audioJson = item.optJSONArray("audio")?.toString() ?: "[]",
+                        reminderAt = item.time("reminder"),
+                        repeatRule = item.optString("repeat").takeIf { it in setOf("none", "daily", "weekly", "monthly") } ?: "none",
+                        noteColor = item.optString("color").take(16),
+                        locked = item.optBoolean("locked"),
+                        createdAt = item.time("created"),
+                        updatedAt = item.time("updated")
+                    )
+                )
+            }
+        }
+
+        val notebooks = buildList {
+            for (index in 0 until notebookArray.length()) {
+                val item = notebookArray.optJSONObject(index) ?: continue
+                val pages = item.optJSONArray("pages") ?: JSONArray()
+                add(
+                    NotebookEntity(
+                        id = item.optString("id").ifBlank { "legacy-book-$index" },
+                        title = item.optString("title").take(160),
+                        createdAt = item.time("created"),
+                        updatedAt = item.time("updated"),
+                        pagesJson = pages.toString()
+                    )
+                )
+            }
+        }
+
+        val database = NativeDatabase.get(context.applicationContext)
+        database.withTransaction {
+            if (subscribers.isNotEmpty()) database.subscriberDao().upsertAll(subscribers)
+            if (notes.isNotEmpty()) database.noteDao().upsertAll(notes)
+            if (notebooks.isNotEmpty()) database.notebookDao().upsertAll(notebooks)
+        }
+        check(preferences.edit().putBoolean(COMPLETED, true).commit()) {
+            "تعذّر تأكيد اكتمال استيراد البيانات."
+        }
+        LegacyImportSummary(subscribers.size, notes.size, notebooks.size)
+    }
+
+    private fun JSONObject.number(key: String): Double {
+        val raw = opt(key)
+        val value = when (raw) {
+            is Number -> raw.toDouble()
+            is String -> raw.replace(',', '.').toDoubleOrNull() ?: 0.0
+            else -> 0.0
+        }
+        return if (value.isFinite()) value else 0.0
+    }
+
+    private fun JSONObject.time(key: String): Long =
+        opt(key).let { raw ->
+            val value = when (raw) {
+                is Number -> raw.toLong()
+                is String -> raw.toDoubleOrNull()?.toLong() ?: 0L
+                else -> 0L
+            }
+            value.takeIf { it > 0L } ?: System.currentTimeMillis()
+        }
+}
