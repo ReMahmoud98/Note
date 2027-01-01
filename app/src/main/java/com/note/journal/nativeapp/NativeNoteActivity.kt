@@ -445,6 +445,7 @@ private fun NativeNoteRoot(
                 }
             }
         }
+        }
     }
 
     if (backupDialogMode == "export" || backupDialogMode == "import") {
