@@ -27,7 +27,7 @@ class NativeNotesViewModel(application: Application) : AndroidViewModel(applicat
     private val dao = NativeDatabase.get(application).noteDao()
 
     val notes: StateFlow<List<NoteEntity>> =
-        dao.observeActive().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        dao.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun save(note: NoteEntity) {
         viewModelScope.launch { dao.upsert(note.copy(updatedAt = System.currentTimeMillis())) }
