@@ -33,6 +33,8 @@ class NativeNotesViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch { dao.upsert(note.copy(updatedAt = System.currentTimeMillis())) }
     }
 
+    suspend fun findById(id: String): NoteEntity? = dao.getById(id)
+
     fun delete(id: String) {
         viewModelScope.launch { dao.deleteById(id) }
     }
