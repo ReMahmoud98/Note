@@ -1,0 +1,595 @@
+package com.note.journal.nativeapp
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import java.text.DecimalFormat
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
+
+private val Forest = Color(0xFF126B55)
+private val Gold = Color(0xFFC49A43)
+private val CanvasLight = Color(0xFFF3F6F2)
+private val InkLight = Color(0xFF20342D)
+private val Danger = Color(0xFFB74343)
+
+class NativeNoteActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            val preferences = getSharedPreferences("note_native_ui", MODE_PRIVATE)
+            var darkMode by rememberSaveable {
+                mutableStateOf(preferences.getBoolean("dark_mode", false))
+            }
+            LaunchedEffect(darkMode) {
+                preferences.edit().putBoolean("dark_mode", darkMode).apply()
+            }
+            NativeNoteTheme(darkMode) {
+                NativeNoteRoot(darkMode, onDarkModeChanged = { darkMode = it })
+            }
+        }
+    }
+}
+
+@Composable
+private fun NativeNoteTheme(darkMode: Boolean, content: @Composable () -> Unit) {
+    val scheme = if (darkMode) {
+        darkColorScheme(
+            primary = Color(0xFF62B69D), secondary = Color(0xFFE0BD70),
+            background = Color(0xFF121A17), surface = Color(0xFF1C2823),
+            onPrimary = Color(0xFF06271D), onBackground = Color(0xFFE8F0EB),
+            onSurface = Color(0xFFE8F0EB)
+        )
+    } else {
+        lightColorScheme(
+            primary = Forest, secondary = Gold, background = CanvasLight,
+            surface = Color.White, onPrimary = Color.White,
+            onBackground = InkLight, onSurface = InkLight
+        )
+    }
+    MaterialTheme(colorScheme = scheme, content = content)
+}
+
+private enum class NativeTab(val label: String) {
+    HOME("الرئيسية"), NOTES("الملاحظات"), SUBSCRIBERS("المشتركين"), SETTINGS("الإعدادات")
+}
+
+@Composable
+private fun NativeNoteRoot(darkMode: Boolean, onDarkModeChanged: (Boolean) -> Unit) {
+    val subscriberVm: NativeSubscribersViewModel = viewModel()
+    val notesVm: NativeNotesViewModel = viewModel()
+    val subscribers by subscriberVm.subscribers.collectAsStateWithLifecycle()
+    val notes by notesVm.notes.collectAsStateWithLifecycle()
+    var selectedTab by rememberSaveable { mutableStateOf(NativeTab.HOME.name) }
+    val tab = NativeTab.valueOf(selectedTab)
+
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            bottomBar = {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                    NativeTab.entries.forEach { item ->
+                        val icon = when (item) {
+                            NativeTab.HOME -> Icons.Filled.Home
+                            NativeTab.NOTES -> Icons.Filled.Description
+                            NativeTab.SUBSCRIBERS -> Icons.Filled.Groups
+                            NativeTab.SETTINGS -> Icons.Filled.Settings
+                        }
+                        NavigationBarItem(
+                            selected = tab == item,
+                            onClick = { selectedTab = item.name },
+                            icon = { Icon(icon, contentDescription = item.label) },
+                            label = { Text(item.label, fontSize = 11.sp) }
+                        )
+                    }
+                }
+            }
+        ) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                when (tab) {
+                    NativeTab.HOME -> NativeHomeScreen(
+                        subscriberCount = subscribers.size, noteCount = notes.size,
+                        onOpenSubscribers = { selectedTab = NativeTab.SUBSCRIBERS.name },
+                        onOpenNotes = { selectedTab = NativeTab.NOTES.name }
+                    )
+                    NativeTab.NOTES -> NativeNotesScreen(notesVm)
+                    NativeTab.SUBSCRIBERS -> NativeSubscribersScreen(subscriberVm)
+                    NativeTab.SETTINGS -> NativeSettingsScreen(darkMode, onDarkModeChanged)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NativeHomeScreen(
+    subscriberCount: Int,
+    noteCount: Int,
+    onOpenSubscribers: () -> Unit,
+    onOpenNotes: () -> Unit
+) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("نوتة", color = Forest, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                Text("مساحة مرتبة لملاحظاتك وسجلاتك", color = MaterialTheme.colorScheme.onBackground.copy(alpha = .65f))
+            }
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondary.copy(alpha = .18f)) {
+                Icon(Icons.Filled.MenuBook, null, tint = Gold, modifier = Modifier.padding(15.dp).size(28.dp))
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Forest), shape = RoundedCornerShape(24.dp)) {
+            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("مساحة عملك", color = Color.White.copy(alpha = .8f))
+                Text("كل شيء واضح وفي مكانه", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text("واجهة Android أصلية، بدون صفحات WebView.", color = Color.White.copy(alpha = .86f))
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            NativeStatCard("المشتركون", subscriberCount.toString(), Modifier.weight(1f), Icons.Filled.Groups)
+            NativeStatCard("الملاحظات", noteCount.toString(), Modifier.weight(1f), Icons.Filled.Description)
+        }
+        Text("الوصول السريع", fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        NativeActionCard("سجل المشتركين", "الأسماء والأرقام والمبالغ والحالات", Icons.Filled.Groups, onOpenSubscribers)
+        NativeActionCard("الملاحظات والمهام", "أنشئ ملاحظاتك ونظّم أعمالك", Icons.Filled.Description, onOpenNotes)
+    }
+}
+
+@Composable
+private fun NativeStatCard(label: String, value: String, modifier: Modifier, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    Card(modifier, shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(
+            Modifier.fillMaxWidth().padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(icon, null, tint = Forest, modifier = Modifier.size(23.dp))
+            Text(value, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Text(label, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f), fontSize = 13.sp)
+        }
+    }
+}
+
+@Composable
+private fun NativeActionCard(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Surface(shape = RoundedCornerShape(14.dp), color = Forest.copy(alpha = .10f)) {
+                Icon(icon, null, tint = Forest, modifier = Modifier.padding(13.dp).size(25.dp))
+            }
+            Spacer(Modifier.width(13.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text(subtitle, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f), fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun NativeSubscribersScreen(viewModel: NativeSubscribersViewModel) {
+    val context = LocalContext.current
+    val records by viewModel.subscribers.collectAsStateWithLifecycle()
+    var query by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf("all") }
+    var editing by remember { mutableStateOf<SubscriberEntity?>(null) }
+    var deleting by remember { mutableStateOf<SubscriberEntity?>(null) }
+    val visible = remember(records, query, filter) {
+        records.filter { item ->
+            val statusMatch = filter == "all" || item.status == filter
+            val queryMatch = listOf(item.fullName, item.address, item.phone, item.required, item.notes)
+                .joinToString(" ").contains(query.trim(), ignoreCase = true)
+            statusMatch && queryMatch
+        }
+    }
+    val activeCount = records.count { it.status == "active" }
+    val totalAccumulated = records.sumOf { it.accumulated }
+
+    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("سجل المشتركين", fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text("إدارة بيانات المشتركين", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f), fontSize = 12.sp)
+            }
+            FloatingActionButton(
+                onClick = { editing = SubscriberEntity(id = UUID.randomUUID().toString(), fullName = "") },
+                containerColor = Forest, contentColor = Color.White, shape = RoundedCornerShape(16.dp)
+            ) { Icon(Icons.Filled.Add, contentDescription = "إضافة مشترك") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NativeSmallStat("عدد المشتركين", records.size.toString(), Modifier.weight(1f))
+            NativeSmallStat("فعال", activeCount.toString(), Modifier.weight(1f))
+            NativeSmallStat("المتراكم", formatAmount(totalAccumulated), Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
+            leadingIcon = { Icon(Icons.Filled.Search, null) },
+            placeholder = { Text("ابحث بالاسم أو الجوال أو المنطقة") },
+            singleLine = true, shape = RoundedCornerShape(16.dp)
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            FilterChip(filter == "all", { filter = "all" }, label = { Text("الكل") })
+            FilterChip(filter == "active", { filter = "active" }, label = { Text("فعال") })
+            FilterChip(filter == "disconnected", { filter = "disconnected" }, label = { Text("مفصول") })
+        }
+        if (visible.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text(if (records.isEmpty()) "لا يوجد مشتركون في السجل بعد." else "لا توجد نتائج مطابقة.")
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(top = 4.dp, bottom = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(visible, key = { it.id }) { subscriber ->
+                    NativeSubscriberCard(
+                        subscriber,
+                        onCall = {
+                            val phone = normalizeLocalPhone(subscriber.phone)
+                            if (phone.isNotBlank()) runCatching {
+                                context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", phone, null)))
+                            }
+                        },
+                        onEdit = { editing = subscriber },
+                        onDelete = { deleting = subscriber },
+                        onToggleStatus = {
+                            viewModel.save(subscriber.copy(status = if (subscriber.status == "active") "disconnected" else "active"))
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    editing?.let { subscriber ->
+        SubscriberEditorDialog(
+            initial = subscriber, onDismiss = { editing = null },
+            onSave = { viewModel.save(it); editing = null }
+        )
+    }
+    deleting?.let { subscriber ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("حذف المشترك؟") },
+            text = { Text("سيتم حذف بيانات " + subscriber.fullName + " من هذا الجهاز.") },
+            confirmButton = { TextButton(onClick = { viewModel.delete(subscriber.id); deleting = null }) { Text("حذف", color = Danger) } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("إلغاء") } }
+        )
+    }
+}
+
+@Composable
+private fun NativeSmallStat(label: String, value: String, modifier: Modifier) {
+    Card(modifier, shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 11.dp, horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(value, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text(label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f))
+        }
+    }
+}
+
+@Composable
+private fun NativeSubscriberCard(
+    subscriber: SubscriberEntity,
+    onCall: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onToggleStatus: () -> Unit
+) {
+    val active = subscriber.status == "active"
+    Card(
+        Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(19.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .45f))
+    ) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(subscriber.fullName, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    if (subscriber.address.isNotBlank()) Text(subscriber.address, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .62f), fontSize = 12.sp)
+                }
+                Surface(shape = RoundedCornerShape(50), color = (if (active) Forest else Danger).copy(alpha = .12f)) {
+                    Text(
+                        if (active) "فعال" else "مفصول",
+                        color = if (active) Forest else Danger, fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp, modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                    )
+                }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                NativeFact("رقم الجوال", subscriber.phone.ifBlank { "—" }, Modifier.weight(1f))
+                NativeFact("المبلغ", formatAmount(subscriber.amount), Modifier.weight(1f))
+                NativeFact("المتراكم", formatAmount(subscriber.accumulated), Modifier.weight(1f))
+            }
+            if (subscriber.required.isNotBlank()) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("المطلوب", color = Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text(subscriber.required, fontSize = 13.sp)
+                }
+            }
+            if (subscriber.notes.isNotBlank()) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("ملاحظات", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f), fontSize = 12.sp)
+                    Text(subscriber.notes, fontSize = 13.sp)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                OutlinedButton(onCall, Modifier.weight(1f), enabled = subscriber.phone.isNotBlank()) {
+                    Icon(Icons.Filled.Call, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("اتصال")
+                }
+                OutlinedButton(onEdit, Modifier.weight(1f)) {
+                    Icon(Icons.Filled.Edit, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("تعديل")
+                }
+                OutlinedButton(onToggleStatus, Modifier.weight(1f)) { Text(if (active) "فصل" else "تفعيل") }
+                IconButton(onDelete) { Icon(Icons.Filled.Delete, "حذف", tint = Danger) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NativeFact(label: String, value: String, modifier: Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .58f))
+        Text(value, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun SubscriberEditorDialog(initial: SubscriberEntity, onDismiss: () -> Unit, onSave: (SubscriberEntity) -> Unit) {
+    var name by remember(initial.id) { mutableStateOf(initial.fullName) }
+    var phone by remember(initial.id) { mutableStateOf(initial.phone) }
+    var address by remember(initial.id) { mutableStateOf(initial.address) }
+    var amount by remember(initial.id) { mutableStateOf(initial.amount.takeIf { it != 0.0 }?.let(::formatAmount).orEmpty()) }
+    var accumulated by remember(initial.id) { mutableStateOf(initial.accumulated.takeIf { it != 0.0 }?.let(::formatAmount).orEmpty()) }
+    var required by remember(initial.id) { mutableStateOf(initial.required) }
+    var notes by remember(initial.id) { mutableStateOf(initial.notes) }
+    var status by remember(initial.id) { mutableStateOf(initial.status) }
+    var error by remember(initial.id) { mutableStateOf<String?>(null) }
+
+    Dialog(onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxWidth(.94f), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
+            Column(
+                Modifier.fillMaxWidth().height(680.dp).verticalScroll(rememberScrollState()).padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(if (initial.fullName.isBlank()) "إضافة مشترك" else "تعديل بيانات المشترك", fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                OutlinedTextField(name, { name = it; error = null }, Modifier.fillMaxWidth(), label = { Text("الاسم الكامل") }, singleLine = true)
+                OutlinedTextField(phone, { phone = it }, Modifier.fillMaxWidth(), label = { Text("رقم الجوال") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true)
+                OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth(), label = { Text("المنطقة / العنوان") }, singleLine = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(amount, { amount = it }, Modifier.weight(1f), label = { Text("المبلغ") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                    OutlinedTextField(accumulated, { accumulated = it }, Modifier.weight(1f), label = { Text("المتراكم") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                }
+                Text("حالة الاشتراك", fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(status == "active", { status = "active" }, label = { Text("فعال") })
+                    FilterChip(status == "disconnected", { status = "disconnected" }, label = { Text("مفصول") })
+                }
+                OutlinedTextField(required, { required = it }, Modifier.fillMaxWidth(), label = { Text("المطلوب") }, minLines = 2)
+                OutlinedTextField(notes, { notes = it }, Modifier.fillMaxWidth(), label = { Text("ملاحظات") }, minLines = 3)
+                error?.let { Text(it, color = Danger, fontSize = 12.sp) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            val parsedAmount = amount.trim().replace(',', '.').toDoubleOrNull()
+                            val parsedAccumulated = accumulated.trim().replace(',', '.').toDoubleOrNull()
+                            when {
+                                name.isBlank() -> error = "يرجى إدخال اسم المشترك."
+                                parsedAmount == null || parsedAmount < 0.0 -> error = "أدخل مبلغاً صحيحاً."
+                                parsedAccumulated == null -> error = "أدخل قيمة صحيحة للمتراكم."
+                                else -> onSave(initial.copy(
+                                    fullName = name.trim(), phone = phone.trim(), address = address.trim(),
+                                    amount = parsedAmount, accumulated = parsedAccumulated,
+                                    required = required.trim(), notes = notes.trim(), status = status,
+                                    updatedAt = System.currentTimeMillis()
+                                ))
+                            }
+                        },
+                        Modifier.weight(1f)
+                    ) { Text("حفظ") }
+                    OutlinedButton(onDismiss, Modifier.weight(1f)) { Text("إلغاء") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NativeNotesScreen(viewModel: NativeNotesViewModel) {
+    val notes by viewModel.notes.collectAsStateWithLifecycle()
+    var query by rememberSaveable { mutableStateOf("") }
+    var editing by remember { mutableStateOf<NoteEntity?>(null) }
+    var deleting by remember { mutableStateOf<NoteEntity?>(null) }
+    val visible = remember(notes, query) {
+        notes.filter { it.title.contains(query, true) || it.body.contains(query, true) || it.category.contains(query, true) }
+    }
+    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("الملاحظات والمهام", fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text("احفظ أفكارك ورتّب أعمالك", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f), fontSize = 12.sp)
+            }
+            FloatingActionButton(
+                onClick = { editing = NoteEntity(id = UUID.randomUUID().toString(), title = "") },
+                containerColor = Forest, contentColor = Color.White, shape = RoundedCornerShape(16.dp)
+            ) { Icon(Icons.Filled.Add, "ملاحظة جديدة") }
+        }
+        OutlinedTextField(
+            value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
+            leadingIcon = { Icon(Icons.Filled.Search, null) }, placeholder = { Text("ابحث في الملاحظات") },
+            singleLine = true, shape = RoundedCornerShape(16.dp)
+        )
+        if (visible.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Text("لا توجد ملاحظات بعد.") }
+        } else {
+            LazyColumn(
+                Modifier.weight(1f),
+                contentPadding = PaddingValues(vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                items(visible, key = { it.id }) { note ->
+                    Card(
+                        Modifier.fillMaxWidth().clickable { editing = note },
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    ) {
+                        Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(note.title.ifBlank { "بدون عنوان" }, Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                Text(when (note.kind) { "journal" -> "يوميات"; "tasks" -> "مهام"; else -> "ملاحظة" }, color = Forest, fontSize = 11.sp)
+                            }
+                            if (note.body.isNotBlank()) Text(note.body.take(180), color = MaterialTheme.colorScheme.onSurface.copy(alpha = .72f), fontSize = 13.sp)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(formatDate(note.updatedAt), color = MaterialTheme.colorScheme.onSurface.copy(alpha = .52f), fontSize = 10.sp, modifier = Modifier.weight(1f))
+                                IconButton(onClick = { deleting = note }) { Icon(Icons.Filled.Delete, "حذف", tint = Danger) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    editing?.let { note ->
+        NoteEditorDialog(note, onDismiss = { editing = null }, onSave = { viewModel.save(it); editing = null })
+    }
+    deleting?.let { note ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("حذف الملاحظة؟") },
+            confirmButton = { TextButton(onClick = { viewModel.delete(note.id); deleting = null }) { Text("حذف", color = Danger) } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("إلغاء") } }
+        )
+    }
+}
+
+@Composable
+private fun NoteEditorDialog(initial: NoteEntity, onDismiss: () -> Unit, onSave: (NoteEntity) -> Unit) {
+    var title by remember(initial.id) { mutableStateOf(initial.title) }
+    var body by remember(initial.id) { mutableStateOf(initial.body) }
+    var category by remember(initial.id) { mutableStateOf(initial.category) }
+    var kind by remember(initial.id) { mutableStateOf(initial.kind) }
+    var error by remember(initial.id) { mutableStateOf(false) }
+    Dialog(onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxWidth(.94f), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
+            Column(
+                Modifier.fillMaxWidth().height(620.dp).verticalScroll(rememberScrollState()).padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(11.dp)
+            ) {
+                Text(if (initial.title.isBlank()) "ملاحظة جديدة" else "تعديل الملاحظة", fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(kind == "notes", { kind = "notes" }, label = { Text("ملاحظة") })
+                    FilterChip(kind == "journal", { kind = "journal" }, label = { Text("يوميات") })
+                    FilterChip(kind == "tasks", { kind = "tasks" }, label = { Text("مهام") })
+                }
+                OutlinedTextField(title, { title = it; error = false }, Modifier.fillMaxWidth(), label = { Text("العنوان") }, singleLine = true)
+                OutlinedTextField(category, { category = it }, Modifier.fillMaxWidth(), label = { Text("التصنيف") }, singleLine = true)
+                OutlinedTextField(body, { body = it }, Modifier.fillMaxWidth().height(260.dp), label = { Text("المحتوى") })
+                if (error) Text("اكتب عنواناً أو محتوى للملاحظة.", color = Danger, fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = {
+                        if (title.isBlank() && body.isBlank()) error = true
+                        else onSave(initial.copy(title = title.trim(), body = body, category = category.trim(), kind = kind))
+                    }, Modifier.weight(1f)) { Text("حفظ") }
+                    OutlinedButton(onDismiss, Modifier.weight(1f)) { Text("إلغاء") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NativeSettingsScreen(darkMode: Boolean, onDarkModeChanged: (Boolean) -> Unit) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text("الإعدادات", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(if (darkMode) Icons.Filled.DarkMode else Icons.Filled.LightMode, null, tint = Gold)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("الوضع الليلي", fontWeight = FontWeight.SemiBold)
+                    Text("تغيير مظهر التطبيق", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f), fontSize = 12.sp)
+                }
+                Switch(checked = darkMode, onCheckedChange = onDarkModeChanged)
+            }
+        }
+        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("الخصوصية والتخزين", fontWeight = FontWeight.Bold)
+                Text(
+                    "قاعدة البيانات الأصلية مشفّرة محلياً باستخدام SQLCipher، ومفتاحها محفوظ داخل Android Keystore.",
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .72f)
+                )
+            }
+        }
+        Text(
+            "نقل وظائف النسخ الاحتياطي والتذكيرات والمسح الضوئي قيد الاستكمال قبل تحويل هذه الشاشة إلى نقطة التشغيل الرئيسية.",
+            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .58f)
+        )
+    }
+}
+
+private fun formatAmount(value: Double): String = DecimalFormat("#,##0.##").format(value)
+
+private fun formatDate(timestamp: Long): String =
+    SimpleDateFormat("yyyy/MM/dd", Locale("ar")).format(Date(timestamp))
+
+private fun normalizeLocalPhone(raw: String): String {
+    val digits = raw.filter(Char::isDigit)
+    return when {
+        digits.length == 12 && digits.startsWith("970") -> "0" + digits.substring(3)
+        digits.length == 9 && (digits.startsWith("59") || digits.startsWith("56")) -> "0$digits"
+        else -> raw.filter { it.isDigit() || it == '+' }
+    }
+}
