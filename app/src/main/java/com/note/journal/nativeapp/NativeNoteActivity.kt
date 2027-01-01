@@ -22,6 +22,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
@@ -1020,7 +1021,31 @@ private fun NativeNotesScreen(
 ) {
     val context = LocalContext.current
     val notes by viewModel.notes.collectAsStateWithLifecycle()
-    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    var pendingReminderNote by remember { mutableStateOf<NoteEntity?>(null) }
+    var reminderNotice by remember { mutableStateOf<String?>(null) }
+    fun notificationsAllowed(): Boolean =
+        NotificationManagerCompat.from(context).areNotificationsEnabled() &&
+            (Build.VERSION.SDK_INT < 33 ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+    fun scheduleNativeReminder(note: NoteEntity) {
+        NativeReminderScheduler.schedule(
+            context, note.id, note.title.ifBlank { "نوتة" },
+            note.body.ifBlank { note.tasksJson.take(120) },
+            note.reminderAt, note.repeatRule
+        )
+    }
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val pending = pendingReminderNote
+        pendingReminderNote = null
+        if (granted && pending != null) scheduleNativeReminder(pending)
+        else if (!granted) reminderNotice = "لم يتم السماح بالإشعارات. لن تظهر التذكيرات حتى تفعيلها من إعدادات الجهاز."
+    }
+    LaunchedEffect(notes) {
+        if (notificationsAllowed()) {
+            notes.filter { !it.deleted && it.reminderAt > System.currentTimeMillis() }
+                .forEach(::scheduleNativeReminder)
+        }
+    }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf("all") }
     var editing by remember { mutableStateOf<NoteEntity?>(null) }
@@ -1224,17 +1249,24 @@ private fun NativeNotesScreen(
             onSave = { saved ->
                 viewModel.save(saved)
                 if (saved.reminderAt > System.currentTimeMillis()) {
-                    val body = saved.body.ifBlank { saved.tasksJson.take(120) }
-                    NativeReminderScheduler.schedule(
-                        context, saved.id, saved.title.ifBlank { "نوتة" }, body,
-                        saved.reminderAt, saved.repeatRule
-                    )
-                    if (Build.VERSION.SDK_INT >= 33 &&
+                    if (notificationsAllowed()) scheduleNativeReminder(saved)
+                    else if (Build.VERSION.SDK_INT >= 33 &&
                         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                    ) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    ) {
+                        pendingReminderNote = saved
+                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else reminderNotice = "فعّل الإشعارات من إعدادات الجهاز لتلقي التذكيرات."
                 } else NativeReminderScheduler.cancel(context, saved.id)
                 editing = null
             }
+        )
+    }
+    reminderNotice?.let { message ->
+        AlertDialog(
+            onDismissRequest = { reminderNotice = null },
+            title = { Text("تنبيه التذكيرات") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { reminderNotice = null }) { Text("حسناً") } }
         )
     }
     deleting?.let { note ->
