@@ -10,6 +10,7 @@ const activitySource = await readFile("app/src/main/java/com/note/journal/MainAc
 const manifestSource = await readFile("app/src/main/AndroidManifest.xml", "utf8");
 const filePathsSource = await readFile("app/src/main/res/xml/note_file_paths.xml", "utf8");
 const gradleSource = await readFile("app/build.gradle", "utf8");
+const rootGradleSource = await readFile("build.gradle", "utf8");
 const workflowSource = await readFile(".github/workflows/build-android.yml", "utf8");
 const launcherIcon = await readFile("app/src/main/res/drawable/ic_note_foreground.xml", "utf8");
 const monochromeIcon = await readFile("app/src/main/res/drawable/ic_note_monochrome.xml", "utf8");
@@ -147,7 +148,7 @@ assert.match(manifestSource, /android:allowBackup/);
 assert.match(script, /id="subscriberRequired"/);
 assert.match(script, /id="subscriberNotes"/);
 assert.match(script, /c\.required,c\.notes/);
-assert.match(gradleSource, /id 'com\.android\.application' version '8\.10\.1'/);
+assert.match(rootGradleSource, /id 'com\.android\.application' version '8\.10\.1'/);
 assert.match(gradleSource, /compileSdk 36/);
 assert.match(gradleSource, /versionCode 4/);
 assert.match(gradleSource, /versionName '1\.3\.0'/);
