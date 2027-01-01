@@ -38,15 +38,15 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Set up Android SDK 35
+      - name: Set up Android SDK 36
         uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
 
-      - name: Set up Gradle 8.9
+      - name: Set up Gradle 8.11.1
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.11.1'
 
       - name: Check application JavaScript syntax
         run: node --check app/src/main/assets/app.js
@@ -95,7 +95,7 @@ jobs:
             gradle --no-daemon :app:assembleDebug
             APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
           fi
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK_PATH"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK_PATH"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
