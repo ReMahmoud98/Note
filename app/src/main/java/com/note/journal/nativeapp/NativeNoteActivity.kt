@@ -9,6 +9,8 @@ import android.app.NotificationManager
 import android.app.TimePickerDialog
 import android.content.Intent
 import android.graphics.Bitmap
+import android.media.MediaRecorder
+import android.speech.RecognizerIntent
 import java.io.File
 import android.net.Uri
 import android.os.Bundle
@@ -1255,7 +1257,19 @@ private fun NativeNotesScreen(
 @Composable
 private fun NoteEditorDialog(initial: NoteEntity, pinConfigured: Boolean, onDismiss: () -> Unit, onSave: (NoteEntity) -> Unit) {
     val context = LocalContext.current
+    val editorScope = rememberCoroutineScope()
     var title by remember(initial.id) { mutableStateOf(initial.title) }
+    val attachedImages = remember(initial.id) {
+        mutableStateListOf<String>().apply { addAll(NativeImageAttachments.parse(initial.imagesJson)) }
+    }
+    val attachedAudio = remember(initial.id) {
+        mutableStateListOf<String>().apply { addAll(NativeAudioAttachments.parse(initial.audioJson)) }
+    }
+    var mediaRecorder by remember(initial.id) { mutableStateOf<MediaRecorder?>(null) }
+    var audioTempFile by remember(initial.id) { mutableStateOf<File?>(null) }
+    var recording by remember(initial.id) { mutableStateOf(false) }
+    var attachmentBusy by remember(initial.id) { mutableStateOf(false) }
+    var attachmentMessage by remember(initial.id) { mutableStateOf<String?>(null) }
     var body by remember(initial.id) { mutableStateOf(initial.body) }
     var category by remember(initial.id) { mutableStateOf(initial.category) }
     var kind by remember(initial.id) { mutableStateOf(initial.kind) }
@@ -1269,6 +1283,107 @@ private fun NoteEditorDialog(initial: NoteEntity, pinConfigured: Boolean, onDism
         mutableStateListOf<NativeTaskDraft>().apply { addAll(parseNativeTasks(initial.tasksJson)) }
     }
     var error by remember(initial.id) { mutableStateOf(false) }
+
+    fun addImage(uri: Uri) {
+        if (attachedImages.size >= 8) {
+            attachmentMessage = "يمكن إرفاق 8 صور فقط لكل ملاحظة."
+            return
+        }
+        editorScope.launch {
+            attachmentBusy = true
+            attachmentMessage = null
+            runCatching { NativeImageAttachments.fromUri(context, uri) }
+                .onSuccess { encoded ->
+                    if (attachedImages.size < 8) attachedImages.add(encoded)
+                }
+                .onFailure { attachmentMessage = it.message ?: "تعذّر إضافة الصورة." }
+            attachmentBusy = false
+        }
+    }
+
+    fun finishAudioRecording() {
+        val recorder = mediaRecorder
+        val file = audioTempFile
+        mediaRecorder = null
+        recording = false
+        if (recorder != null) {
+            runCatching { recorder.stop() }
+            runCatching { recorder.reset() }
+            runCatching { recorder.release() }
+        }
+        if (file != null && file.exists()) {
+            editorScope.launch {
+                attachmentBusy = true
+                runCatching { NativeAudioAttachments.encodeRecording(file) }
+                    .onSuccess { encoded ->
+                        if (attachedAudio.size < 4) attachedAudio.add(encoded)
+                        else attachmentMessage = "يمكن إرفاق 4 تسجيلات صوتية فقط."
+                    }
+                    .onFailure { attachmentMessage = it.message ?: "تعذّر حفظ التسجيل." }
+                file.delete()
+                audioTempFile = null
+                attachmentBusy = false
+            }
+        }
+    }
+
+    fun beginAudioRecording() {
+        if (attachedAudio.size >= 4) {
+            attachmentMessage = "وصلت إلى الحد الأقصى للتسجيلات الصوتية."
+            return
+        }
+        runCatching {
+            val directory = File(context.cacheDir, "native-note-audio")
+            if (!directory.exists() && !directory.mkdirs()) error("تعذّر تجهيز مجلد التسجيل.")
+            val file = File.createTempFile("note_audio_", ".mp4", directory)
+            val recorder = NativeAudioAttachments.createRecorder(context, file)
+            audioTempFile = file
+            mediaRecorder = recorder
+            recording = true
+            attachmentMessage = null
+        }.onFailure {
+            audioTempFile?.delete()
+            audioTempFile = null
+            mediaRecorder = null
+            recording = false
+            attachmentMessage = it.message ?: "تعذّر بدء التسجيل."
+        }
+    }
+
+    val galleryImageLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) addImage(uri)
+    }
+    var cameraImageUri by remember(initial.id) { mutableStateOf<Uri?>(null) }
+    var cameraImageFile by remember(initial.id) { mutableStateOf<File?>(null) }
+    val cameraImageLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+        val uri = cameraImageUri
+        if (success && uri != null) addImage(uri)
+        else cameraImageFile?.delete()
+        cameraImageUri = null
+        cameraImageFile = null
+    }
+    val audioPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) beginAudioRecording()
+        else attachmentMessage = "يلزم السماح بالميكروفون لإضافة تسجيل صوتي."
+    }
+    val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
+            if (spoken.isNotBlank()) body = listOf(body.trim(), spoken).filter { it.isNotBlank() }.joinToString("\n")
+        }
+    }
+
+    DisposableEffect(initial.id) {
+        onDispose {
+            mediaRecorder?.let { active ->
+                runCatching { active.stop() }
+                runCatching { active.reset() }
+                runCatching { active.release() }
+            }
+            audioTempFile?.delete()
+            cameraImageFile?.delete()
+        }
+    }
 
     fun chooseReminderDate() {
         val calendar = Calendar.getInstance().apply {
@@ -1354,6 +1469,123 @@ private fun NoteEditorDialog(initial: NoteEntity, pinConfigured: Boolean, onDism
                     }
                     if (taskItems.isEmpty()) Text("أضف المهام إلى القائمة.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f), fontSize = 12.sp)
                 }
+                HorizontalDivider()
+                Text("الصور المرفقة (" + attachedImages.size + "/8)", fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    OutlinedButton(
+                        onClick = { galleryImageLauncher.launch("image/*") },
+                        enabled = !attachmentBusy && attachedImages.size < 8,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Filled.Image, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("المعرض")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            runCatching {
+                                val folder = File(context.cacheDir, "native-note-images")
+                                if (!folder.exists() && !folder.mkdirs()) error("تعذّر تجهيز مجلد الصور.")
+                                val file = File.createTempFile("note_attachment_", ".jpg", folder)
+                                val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+                                cameraImageFile = file
+                                cameraImageUri = uri
+                                cameraImageLauncher.launch(uri)
+                            }.onFailure { attachmentMessage = it.message ?: "تعذّر فتح الكاميرا." }
+                        },
+                        enabled = !attachmentBusy && attachedImages.size < 8,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Filled.PhotoCamera, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("تصوير")
+                    }
+                }
+                if (attachedImages.isNotEmpty()) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(attachedImages, key = { it.hashCode() }) { encoded ->
+                            val thumbnail by produceState<Bitmap?>(initialValue = null, key1 = encoded) {
+                                value = NativeImageAttachments.thumbnail(context, encoded, 220)
+                            }
+                            Box {
+                                if (thumbnail != null) {
+                                    Image(
+                                        bitmap = thumbnail!!.asImageBitmap(),
+                                        contentDescription = "صورة مرفقة",
+                                        modifier = Modifier.size(92.dp).clip(RoundedCornerShape(13.dp)),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                } else {
+                                    Surface(
+                                        modifier = Modifier.size(92.dp),
+                                        shape = RoundedCornerShape(13.dp),
+                                        color = MaterialTheme.colorScheme.background
+                                    ) { Box(contentAlignment = Alignment.Center) { CircularProgressIndicator(modifier = Modifier.size(18.dp)) } }
+                                }
+                                IconButton(
+                                    onClick = { attachedImages.remove(encoded) },
+                                    modifier = Modifier.align(Alignment.TopEnd).size(28.dp)
+                                ) { Icon(Icons.Filled.Close, "حذف الصورة", tint = Danger) }
+                            }
+                        }
+                    }
+                }
+                HorizontalDivider()
+                Text("التسجيلات الصوتية (" + attachedAudio.size + "/4)", fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            if (recording) finishAudioRecording()
+                            else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) beginAudioRecording()
+                            else audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        },
+                        enabled = !attachmentBusy && attachedAudio.size < 4 || recording,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(if (recording) Icons.Filled.Stop else Icons.Filled.Mic, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(if (recording) "إيقاف التسجيل" else "تسجيل صوتي")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            runCatching {
+                                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar")
+                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar")
+                                    putExtra(RecognizerIntent.EXTRA_PROMPT, "إملاء الملاحظة")
+                                }
+                                speechLauncher.launch(intent)
+                            }.onFailure { attachmentMessage = "خدمة الإملاء الصوتي غير متاحة على هذا الجهاز." }
+                        },
+                        enabled = !recording && !attachmentBusy,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Filled.RecordVoiceOver, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("إملاء صوتي")
+                    }
+                }
+                if (recording) {
+                    Text("جارٍ التسجيل… اضغط إيقاف لحفظ الملف.", color = Danger, fontSize = 12.sp)
+                }
+                attachedAudio.forEachIndexed { index, _ ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.AudioFile, null, tint = Forest)
+                        Text("تسجيل صوتي " + (index + 1), Modifier.weight(1f), fontSize = 13.sp)
+                        IconButton(onClick = { attachedAudio.removeAt(index) }) {
+                            Icon(Icons.Filled.Close, "حذف التسجيل", tint = Danger)
+                        }
+                    }
+                }
+                if (attachmentBusy) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Text("جارٍ تجهيز المرفق على الجهاز...", fontSize = 12.sp)
+                    }
+                }
+                attachmentMessage?.let { Text(it, color = Danger, fontSize = 12.sp) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     FilterChip(pinned, { pinned = !pinned }, label = { Text("تثبيت") })
                     FilterChip(favorite, { favorite = !favorite }, label = { Text("مفضلة") })
@@ -1404,6 +1636,8 @@ private fun NoteEditorDialog(initial: NoteEntity, pinConfigured: Boolean, onDism
                                 category = category.trim(),
                                 kind = kind,
                                 tasksJson = encodeNativeTasks(taskItems),
+                                imagesJson = NativeImageAttachments.encode(attachedImages),
+                                audioJson = NativeAudioAttachments.encode(attachedAudio),
                                 pinned = pinned,
                                 favorite = favorite,
                                 locked = locked && pinConfigured,
