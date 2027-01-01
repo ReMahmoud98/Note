@@ -17,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.InputStream
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -42,7 +43,8 @@ class LedgerOcrEngine(private val context: Context) {
         var bitmap: Bitmap? = null
         var tess: TessBaseAPI? = null
         try {
-            bitmap = decodeAndPrepare(uri)
+            val preparedBitmap = decodeAndPrepare(uri)
+            bitmap = preparedBitmap
             val dataRoot = File(context.filesDir, "note-native-tesseract")
             val tessdata = File(dataRoot, "tessdata")
             if (!tessdata.exists() && !tessdata.mkdirs()) {
@@ -62,7 +64,7 @@ class LedgerOcrEngine(private val context: Context) {
             }
             tess.setPageSegMode(TessBaseAPI.PageSegMode.PSM_SINGLE_BLOCK)
             tess.setVariable("preserve_interword_spaces", "1")
-            tess.setImage(bitmap)
+            tess.setImage(preparedBitmap)
             val html = tess.getHOCRText(0).orEmpty()
             if (!html.contains("ocrx_word")) error("لم يتم التعرف على كلمات واضحة من الصفحة.")
             val pageConfidence = tess.meanConfidence().coerceIn(0, 100)
@@ -290,17 +292,17 @@ class LedgerOcrEngine(private val context: Context) {
 
     private fun parseWords(hocr: String): List<Word> {
         val pattern = Regex(
-            """<span\\b(?=[^>]*class=['"][^'"]*\\bocrx_word\\b[^'"]*['"])[^>]*>([\\s\\S]*?)</span>""",
+            """<span\b(?=[^>]*class=['"][^'"]*\bocrx_word\b[^'"]*['"])[^>]*>([\s\S]*?)</span>""",
             RegexOption.IGNORE_CASE
         )
         val words = mutableListOf<Word>()
         pattern.findAll(hocr).forEach { match ->
             val element = match.value
-            val title = Regex("""\\btitle=['"]([^'"]+)['"]""", RegexOption.IGNORE_CASE)
+            val title = Regex("""\btitle=['"]([^'"]+)['"]""", RegexOption.IGNORE_CASE)
                 .find(element)?.groupValues?.getOrNull(1).orEmpty()
-            val box = Regex("""bbox\\s+(-?\\d+)\\s+(-?\\d+)\\s+(-?\\d+)\\s+(-?\\d+)""")
+            val box = Regex("""bbox\s+(-?\d+)\s+(-?\d+)\s+(-?\d+)\s+(-?\d+)""")
                 .find(title) ?: return@forEach
-            val confidence = Regex("""x_wconf\\s+(\\d+)""").find(title)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+            val confidence = Regex("""x_wconf\s+(\d+)""").find(title)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
             val decoded = Html.fromHtml(match.groupValues[1], Html.FROM_HTML_MODE_LEGACY)
                 .toString().replace(Regex("\\s+"), " ").trim()
             val values = box.groupValues.drop(1).mapNotNull { it.toIntOrNull() }
