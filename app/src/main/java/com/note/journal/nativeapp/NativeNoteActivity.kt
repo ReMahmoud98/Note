@@ -1136,6 +1136,227 @@ private fun NoteEditorDialog(initial: NoteEntity, onDismiss: () -> Unit, onSave:
 }
 
 
+
+private data class NativeNotebookPageDraft(
+    val id: String,
+    val title: String,
+    val body: String,
+    val createdAt: Long,
+    val updatedAt: Long
+)
+
+private fun parseNativeNotebookPages(raw: String): List<NativeNotebookPageDraft> = runCatching {
+    val json = JSONArray(raw)
+    buildList {
+        for (index in 0 until json.length()) {
+            val page = json.optJSONObject(index) ?: continue
+            add(
+                NativeNotebookPageDraft(
+                    id = page.optString("id").ifBlank { UUID.randomUUID().toString() },
+                    title = page.optString("title").take(160),
+                    body = page.optString("body").take(250_000),
+                    createdAt = page.optLong("created").takeIf { it > 0L } ?: System.currentTimeMillis(),
+                    updatedAt = page.optLong("updated").takeIf { it > 0L } ?: System.currentTimeMillis()
+                )
+            )
+        }
+    }.take(1000)
+}.getOrDefault(emptyList())
+
+private fun encodeNativeNotebookPages(pages: List<NativeNotebookPageDraft>): String =
+    JSONArray().apply {
+        pages.take(1000).forEach { page ->
+            put(
+                JSONObject()
+                    .put("id", page.id)
+                    .put("title", page.title.take(160))
+                    .put("body", page.body.take(250_000))
+                    .put("created", page.createdAt)
+                    .put("updated", page.updatedAt)
+            )
+        }
+    }.toString()
+
+@Composable
+private fun NativeNotebooksScreen(viewModel: NativeNotebooksViewModel) {
+    val notebooks by viewModel.notebooks.collectAsStateWithLifecycle()
+    var editing by remember { mutableStateOf<NotebookEntity?>(null) }
+    var deleting by remember { mutableStateOf<NotebookEntity?>(null) }
+    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("دفاتري", fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text("دفاتر متعددة وصفحات مرتبة", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f), fontSize = 12.sp)
+            }
+            FloatingActionButton(
+                onClick = {
+                    val now = System.currentTimeMillis()
+                    editing = NotebookEntity(UUID.randomUUID().toString(), "", now, now, "[]")
+                },
+                containerColor = Forest,
+                contentColor = Color.White,
+                shape = RoundedCornerShape(16.dp)
+            ) { Icon(Icons.Filled.Add, "دفتر جديد") }
+        }
+        if (notebooks.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text("لا توجد دفاتر بعد.")
+            }
+        } else {
+            LazyColumn(
+                Modifier.weight(1f),
+                contentPadding = PaddingValues(vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(notebooks, key = { it.id }) { notebook ->
+                    val pageCount = remember(notebook.pagesJson) { parseNativeNotebookPages(notebook.pagesJson).size }
+                    Card(
+                        Modifier.fillMaxWidth().clickable { editing = notebook },
+                        shape = RoundedCornerShape(19.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(15.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(shape = RoundedCornerShape(14.dp), color = Forest.copy(alpha = .10f)) {
+                                Icon(Icons.Filled.MenuBook, null, tint = Forest, modifier = Modifier.padding(13.dp).size(25.dp))
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(notebook.title.ifBlank { "دفتر بدون اسم" }, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                Text("$pageCount صفحات", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f), fontSize = 12.sp)
+                            }
+                            IconButton(onClick = { deleting = notebook }) {
+                                Icon(Icons.Filled.Delete, "حذف الدفتر", tint = Danger)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    editing?.let { notebook ->
+        NativeNotebookEditorDialog(
+            initial = notebook,
+            onDismiss = { editing = null },
+            onSave = { viewModel.save(it); editing = null }
+        )
+    }
+    deleting?.let { notebook ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("حذف الدفتر؟") },
+            text = { Text("سيتم حذف الدفتر وجميع صفحاته من قاعدة البيانات الأصلية.") },
+            confirmButton = {
+                TextButton(onClick = { viewModel.delete(notebook.id); deleting = null }) {
+                    Text("حذف", color = Danger)
+                }
+            },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("إلغاء") } }
+        )
+    }
+}
+
+@Composable
+private fun NativeNotebookEditorDialog(
+    initial: NotebookEntity,
+    onDismiss: () -> Unit,
+    onSave: (NotebookEntity) -> Unit
+) {
+    var title by remember(initial.id) { mutableStateOf(initial.title) }
+    val pages = remember(initial.id) {
+        mutableStateListOf<NativeNotebookPageDraft>().apply {
+            addAll(parseNativeNotebookPages(initial.pagesJson))
+        }
+    }
+    var error by remember(initial.id) { mutableStateOf<String?>(null) }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            Modifier.fillMaxWidth(.96f).fillMaxHeight(.92f),
+            shape = RoundedCornerShape(23.dp),
+            color = MaterialTheme.colorScheme.surface
+        ) {
+            Column(Modifier.fillMaxSize().padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text(if (initial.title.isBlank()) "دفتر جديد" else "تعديل الدفتر", fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it; error = null },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("اسم الدفتر") },
+                    singleLine = true
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("الصفحات (" + pages.size + ")", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    OutlinedButton(onClick = {
+                        val now = System.currentTimeMillis()
+                        pages.add(NativeNotebookPageDraft(UUID.randomUUID().toString(), "", "", now, now))
+                    }) {
+                        Icon(Icons.Filled.Add, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("صفحة جديدة")
+                    }
+                }
+                LazyColumn(
+                    Modifier.weight(1f),
+                    contentPadding = PaddingValues(bottom = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    items(pages, key = { it.id }) { page ->
+                        val pageIndex = pages.indexOfFirst { it.id == page.id }
+                        Card(
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.background)
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("صفحة " + (pageIndex + 1), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                    IconButton(
+                                        onClick = { pages.removeAll { it.id == page.id } },
+                                        enabled = pages.size > 1
+                                    ) { Icon(Icons.Filled.Delete, "حذف الصفحة", tint = Danger) }
+                                }
+                                OutlinedTextField(
+                                    value = page.title,
+                                    onValueChange = { value ->
+                                        pages[pageIndex] = page.copy(title = value, updatedAt = System.currentTimeMillis())
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = { Text("عنوان الصفحة") },
+                                    singleLine = true
+                                )
+                                OutlinedTextField(
+                                    value = page.body,
+                                    onValueChange = { value ->
+                                        pages[pageIndex] = page.copy(body = value, updatedAt = System.currentTimeMillis())
+                                    },
+                                    modifier = Modifier.fillMaxWidth().height(150.dp),
+                                    label = { Text("محتوى الصفحة") }
+                                )
+                            }
+                        }
+                    }
+                }
+                error?.let { Text(it, color = Danger, fontSize = 12.sp) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            if (title.isBlank()) error = "أدخل اسم الدفتر."
+                            else if (pages.isEmpty()) error = "يجب أن يحتوي الدفتر على صفحة واحدة على الأقل."
+                            else onSave(initial.copy(title = title.trim(), pagesJson = encodeNativeNotebookPages(pages)))
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("حفظ الدفتر") }
+                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("إلغاء") }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun LedgerScanReviewDialog(
     rows: List<ScanDraftRow>,
