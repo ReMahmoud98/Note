@@ -284,6 +284,7 @@ private fun NativeNoteRoot(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var importMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    var legacyImported by remember { mutableStateOf(LegacyDataImporter.isCompleted(context)) }
     var backupMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var backupDialogMode by rememberSaveable { mutableStateOf<String?>(null) }
     var backupPassword by remember { mutableStateOf("") }
@@ -344,6 +345,7 @@ private fun NativeNoteRoot(
                 scope.launch {
                     importMessage = try {
                         val summary = LegacyDataImporter.importEncryptedFile(context, path)
+                        legacyImported = LegacyDataImporter.isCompleted(context)
                         "تم نقل " + summary.subscribers + " مشترك و" + summary.notes + " ملاحظة و" + summary.notebooks + " دفتر."
                     } catch (error: Exception) {
                         error.message ?: "تعذّر استيراد بيانات الإصدار السابق."
@@ -360,8 +362,13 @@ private fun NativeNoteRoot(
     val launchLegacyImport = {
         importMessage = "افتح قفل الإصدار السابق عند الطلب لإكمال النقل."
         legacyImportLauncher.launch(
-            Intent(context, MainActivity::class.java).putExtra("native_migration_mode", true)
+            Intent(context, MainActivity::class.java)
+                .putExtra("native_migration_mode", true)
+                .putExtra("native_pin_verified", true)
         )
+    }
+    LaunchedEffect(appLocked, legacyImported) {
+        if (!appLocked && !legacyImported) launchLegacyImport()
     }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
