@@ -263,10 +263,61 @@ private fun NativeActionCard(title: String, subtitle: String, icon: androidx.com
 private fun NativeSubscribersScreen(viewModel: NativeSubscribersViewModel) {
     val context = LocalContext.current
     val records by viewModel.subscribers.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf("all") }
     var editing by remember { mutableStateOf<SubscriberEntity?>(null) }
     var deleting by remember { mutableStateOf<SubscriberEntity?>(null) }
+    var scanning by remember { mutableStateOf(false) }
+    var scanError by remember { mutableStateOf<String?>(null) }
+    var scanSummary by remember { mutableStateOf<String?>(null) }
+    var scanRows by remember { mutableStateOf<List<ScanDraftRow>>(emptyList()) }
+    var pageConfidence by remember { mutableStateOf(0) }
+    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingCameraFile by remember { mutableStateOf<File?>(null) }
+
+    val launchScan: (Uri) -> Unit = { uri ->
+        scope.launch {
+            scanning = true
+            scanError = null
+            try {
+                val result = LedgerOcrEngine(context).scan(uri)
+                pageConfidence = result.pageConfidence
+                scanRows = result.rows.mapIndexed { index, row ->
+                    ScanDraftRow(
+                        id = index.toString() + "-" + UUID.randomUUID().toString(),
+                        fullName = row.fullName,
+                        phone = row.phone,
+                        address = row.address,
+                        amount = row.amount,
+                        accumulated = row.accumulated,
+                        required = row.required,
+                        confidence = row.confidence,
+                        selected = row.selectedByDefault
+                    )
+                }
+            } catch (error: Exception) {
+                scanError = error.message ?: "تعذّرت قراءة الصورة."
+            } finally {
+                pendingCameraFile?.delete()
+                pendingCameraFile = null
+                pendingCameraUri = null
+                scanning = false
+            }
+        }
+    }
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) launchScan(uri)
+    }
+    val cameraPicker = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+        val uri = pendingCameraUri
+        if (success && uri != null) launchScan(uri) else {
+            pendingCameraFile?.delete()
+            pendingCameraFile = null
+            pendingCameraUri = null
+        }
+    }
+
     val visible = remember(records, query, filter) {
         records.filter { item ->
             val statusMatch = filter == "all" || item.status == filter
@@ -277,6 +328,54 @@ private fun NativeSubscribersScreen(viewModel: NativeSubscribersViewModel) {
     }
     val activeCount = records.count { it.status == "active" }
     val totalAccumulated = records.sumOf { it.accumulated }
+
+    fun importScannedRows() {
+        val selected = scanRows.filter { it.selected }
+        if (selected.isEmpty()) {
+            scanError = "حدد السجلات التي تريد إضافتها أولاً."
+            return
+        }
+        val prepared = mutableListOf<SubscriberEntity>()
+        val knownPhones = records.map { normalizeLocalPhone(it.phone) }.filter { it.isNotBlank() }.toMutableSet()
+        var duplicates = 0
+        val now = System.currentTimeMillis()
+        selected.forEach { row ->
+            val name = row.fullName.trim()
+            val phone = normalizeLocalPhone(row.phone)
+            val amount = row.amount.trim().replace(',', '.').toDoubleOrNull()
+            val accumulated = row.accumulated.trim().replace(',', '.').toDoubleOrNull()
+            if (name.isBlank()) {
+                scanError = "يوجد سجل محدد من دون اسم. أكمل الاسم قبل الحفظ."
+                return
+            }
+            if (amount == null || amount < 0.0 || accumulated == null) {
+                scanError = "راجع المبلغ والمتأخرات في السجل المحدد."
+                return
+            }
+            if (phone.isNotBlank() && !knownPhones.add(phone)) {
+                duplicates++
+                return@forEach
+            }
+            prepared += SubscriberEntity(
+                id = UUID.randomUUID().toString(),
+                fullName = name.take(160),
+                address = row.address.trim().take(500),
+                phone = phone,
+                amount = amount,
+                accumulated = accumulated,
+                status = row.status,
+                required = row.required.trim().take(1200),
+                notes = "",
+                createdAt = now,
+                updatedAt = now
+            )
+        }
+        prepared.forEach(viewModel::save)
+        scanSummary = "تمت إضافة " + prepared.size + " مشترك." +
+            if (duplicates > 0) " تم تجاوز " + duplicates + " سجل مكرر." else ""
+        scanRows = emptyList()
+        scanError = null
+    }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
         Row(
@@ -292,6 +391,32 @@ private fun NativeSubscribersScreen(viewModel: NativeSubscribersViewModel) {
                 containerColor = Forest, contentColor = Color.White, shape = RoundedCornerShape(16.dp)
             ) { Icon(Icons.Filled.Add, contentDescription = "إضافة مشترك") }
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            OutlinedButton(onClick = { photoPicker.launch("image/*") }, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Filled.Image, null, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("اختيار صورة")
+            }
+            OutlinedButton(
+                onClick = {
+                    runCatching {
+                        val directory = File(context.cacheDir, "subscriber-scans")
+                        if (!directory.exists() && !directory.mkdirs()) error("تعذّر تجهيز مجلد الصور المؤقت.")
+                        val file = File.createTempFile("native_ledger_", ".jpg", directory)
+                        val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+                        pendingCameraFile = file
+                        pendingCameraUri = uri
+                        cameraPicker.launch(uri)
+                    }.onFailure { scanError = it.message ?: "تعذّر فتح الكاميرا." }
+                },
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(Icons.Filled.PhotoCamera, null, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("تصوير كشف")
+            }
+        }
+        Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             NativeSmallStat("عدد المشتركين", records.size.toString(), Modifier.weight(1f))
             NativeSmallStat("فعال", activeCount.toString(), Modifier.weight(1f))
@@ -353,6 +478,44 @@ private fun NativeSubscribersScreen(viewModel: NativeSubscribersViewModel) {
             text = { Text("سيتم حذف بيانات " + subscriber.fullName + " من هذا الجهاز.") },
             confirmButton = { TextButton(onClick = { viewModel.delete(subscriber.id); deleting = null }) { Text("حذف", color = Danger) } },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text("إلغاء") } }
+        )
+    }
+    if (scanning) {
+        AlertDialog(
+            onDismissRequest = { },
+            title = { Text("جارٍ قراءة الكشف") },
+            text = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CircularProgressIndicator()
+                    Text("يتم تحليل الصورة على الجهاز.")
+                }
+            },
+            confirmButton = {}
+        )
+    }
+    scanError?.let { message ->
+        AlertDialog(
+            onDismissRequest = { scanError = null },
+            title = { Text("مراجعة المسح") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { scanError = null }) { Text("حسناً") } }
+        )
+    }
+    if (scanRows.isNotEmpty()) {
+        LedgerScanReviewDialog(
+            rows = scanRows,
+            pageConfidence = pageConfidence,
+            onRowsChanged = { scanRows = it },
+            onDismiss = { scanRows = emptyList() },
+            onImport = { importScannedRows() }
+        )
+    }
+    scanSummary?.let { message ->
+        AlertDialog(
+            onDismissRequest = { scanSummary = null },
+            title = { Text("اكتمل الاستيراد") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { scanSummary = null }) { Text("حسناً") } }
         )
     }
 }
