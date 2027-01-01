@@ -412,7 +412,7 @@ private fun NativeNoteRoot(
             confirmButton = {
                 TextButton(onClick = {
                     when {
-                        backupPassword.length < 10 -> backupError = "استخدم كلمة مرور من 10 أحرف على الأقل."
+                        exporting && backupPassword.length < 10 -> backupError = "استخدم كلمة مرور من 10 أحرف على الأقل."
                         exporting && backupPassword != backupPasswordConfirm -> backupError = "تأكيد كلمة المرور غير مطابق."
                         exporting -> {
                             backupDialogMode = null
