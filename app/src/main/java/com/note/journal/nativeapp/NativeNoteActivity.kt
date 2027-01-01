@@ -1,9 +1,12 @@
 package com.note.journal.nativeapp
 
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -19,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +38,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.launch
+import com.note.journal.MainActivity
 import java.text.DecimalFormat
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -93,8 +99,39 @@ private fun NativeNoteRoot(darkMode: Boolean, onDarkModeChanged: (Boolean) -> Un
     val notesVm: NativeNotesViewModel = viewModel()
     val subscribers by subscriberVm.subscribers.collectAsStateWithLifecycle()
     val notes by notesVm.notes.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var importMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedTab by rememberSaveable { mutableStateOf(NativeTab.HOME.name) }
     val tab = NativeTab.valueOf(selectedTab)
+    val legacyImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val path = result.data?.getStringExtra("native_encrypted_export_path")
+            if (!path.isNullOrBlank()) {
+                scope.launch {
+                    importMessage = try {
+                        val summary = LegacyDataImporter.importEncryptedFile(context, path)
+                        "تم نقل " + summary.subscribers + " مشترك و" + summary.notes + " ملاحظة و" + summary.notebooks + " دفتر."
+                    } catch (error: Exception) {
+                        error.message ?: "تعذّر استيراد بيانات الإصدار السابق."
+                    }
+                }
+            } else {
+                importMessage = "لم يصل ملف نقل البيانات."
+            }
+        } else {
+            importMessage = result.data?.getStringExtra("native_migration_error")
+                ?: "لم يتم نقل البيانات."
+        }
+    }
+    val launchLegacyImport = {
+        importMessage = "افتح قفل الإصدار السابق عند الطلب لإكمال النقل."
+        legacyImportLauncher.launch(
+            Intent(context, MainActivity::class.java).putExtra("native_migration_mode", true)
+        )
+    }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Scaffold(
@@ -127,7 +164,7 @@ private fun NativeNoteRoot(darkMode: Boolean, onDarkModeChanged: (Boolean) -> Un
                     )
                     NativeTab.NOTES -> NativeNotesScreen(notesVm)
                     NativeTab.SUBSCRIBERS -> NativeSubscribersScreen(subscriberVm)
-                    NativeTab.SETTINGS -> NativeSettingsScreen(darkMode, onDarkModeChanged)
+                    NativeTab.SETTINGS -> NativeSettingsScreen(darkMode, onDarkModeChanged, importMessage, launchLegacyImport)
                 }
             }
         }
@@ -547,7 +584,12 @@ private fun NoteEditorDialog(initial: NoteEntity, onDismiss: () -> Unit, onSave:
 }
 
 @Composable
-private fun NativeSettingsScreen(darkMode: Boolean, onDarkModeChanged: (Boolean) -> Unit) {
+private fun NativeSettingsScreen(
+    darkMode: Boolean,
+    onDarkModeChanged: (Boolean) -> Unit,
+    importMessage: String?,
+    onImportLegacy: () -> Unit
+) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -571,6 +613,19 @@ private fun NativeSettingsScreen(darkMode: Boolean, onDarkModeChanged: (Boolean)
                     "قاعدة البيانات الأصلية مشفّرة محلياً باستخدام SQLCipher، ومفتاحها محفوظ داخل Android Keystore.",
                     fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .72f)
                 )
+            }
+        }
+        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("نقل بياناتك الحالية", fontWeight = FontWeight.Bold)
+                Text(
+                    "انقل المشتركين والملاحظات والدفاتر من التخزين المشفّر في الإصدار السابق إلى قاعدة التطبيق الأصلي.",
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .7f)
+                )
+                Button(onClick = onImportLegacy, modifier = Modifier.fillMaxWidth()) {
+                    Text("استيراد بيانات الإصدار السابق")
+                }
+                importMessage?.let { Text(it, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp) }
             }
         }
         Text(
