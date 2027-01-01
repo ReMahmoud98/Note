@@ -1443,6 +1443,8 @@ private fun NoteEditorDialog(initial: NoteEntity, pinConfigured: Boolean, onDism
     var body by remember(initial.id) { mutableStateOf(initial.body) }
     var category by remember(initial.id) { mutableStateOf(initial.category) }
     var kind by remember(initial.id) { mutableStateOf(initial.kind) }
+    var priority by remember(initial.id) { mutableStateOf(initial.priority) }
+    var noteColor by remember(initial.id) { mutableStateOf(initial.noteColor) }
     var reminderAt by remember(initial.id) { mutableLongStateOf(initial.reminderAt) }
     var repeatRule by remember(initial.id) { mutableStateOf(initial.repeatRule) }
     var pinned by remember(initial.id) { mutableStateOf(initial.pinned) }
@@ -1649,6 +1651,27 @@ private fun NoteEditorDialog(initial: NoteEntity, pinConfigured: Boolean, onDism
                 }
                 OutlinedTextField(title, { title = it; error = false }, Modifier.fillMaxWidth(), label = { Text("العنوان") }, singleLine = true)
                 OutlinedTextField(category, { category = it }, Modifier.fillMaxWidth(), label = { Text("التصنيف") }, singleLine = true)
+                Text("الأولوية", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("low" to "منخفضة", "normal" to "عادية", "high" to "عالية").forEach { (key, label) ->
+                        FilterChip(priority == key, { priority = key }, label = { Text(label) })
+                    }
+                }
+                Text("لون الملاحظة", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(
+                        "" to "افتراضي",
+                        "#F6EDCF" to "ذهبي",
+                        "#DDEFE2" to "أخضر",
+                        "#DFEAFB" to "أزرق",
+                        "#F5E1E6" to "وردي"
+                    ).forEach { (hex, label) ->
+                        FilterChip(noteColor == hex, { noteColor = hex }, label = { Text(label) })
+                    }
+                }
                 if (kind != "tasks") {
                     OutlinedTextField(body, { body = it }, Modifier.fillMaxWidth().height(230.dp), label = { Text("المحتوى") })
                 } else {
@@ -1857,6 +1880,8 @@ private fun NoteEditorDialog(initial: NoteEntity, pinConfigured: Boolean, onDism
                                 body = body,
                                 category = category.trim(),
                                 kind = kind,
+                                priority = priority,
+                                noteColor = noteColor,
                                 tasksJson = encodeNativeTasks(taskItems),
                                 imagesJson = NativeImageAttachments.encode(attachedImages),
                                 audioJson = NativeAudioAttachments.encode(attachedAudio),
