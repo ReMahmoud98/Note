@@ -71,8 +71,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import com.note.journal.MainActivity
 import java.text.DecimalFormat
 import java.text.SimpleDateFormat
