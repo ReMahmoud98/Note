@@ -19,14 +19,18 @@ object NativeSubscriberCsv {
             )
         }
         return "\uFEFF" + (listOf(headers) + rows).joinToString("\r\n") { row ->
-            row.joinToString(",") { csvCell(it) }
+            row.mapIndexed { index, value ->
+                val financialCell = index == 3 || index == 4
+                csvCell(value, preserveNumber = financialCell)
+            }.joinToString(",")
         }
     }
 
-    private fun csvCell(value: String): String {
+    private fun csvCell(value: String, preserveNumber: Boolean): String {
         val trimmed = value.trimStart()
-        val safe = if (trimmed.startsWith("=") || trimmed.startsWith("+") ||
-            trimmed.startsWith("-") || trimmed.startsWith("@")
+        val numeric = preserveNumber && trimmed.replace(',', '.').toDoubleOrNull() != null
+        val safe = if (!numeric && (trimmed.startsWith("=") || trimmed.startsWith("+") ||
+            trimmed.startsWith("-") || trimmed.startsWith("@"))
         ) "'$value" else value
         return "\"" + safe.replace("\"", "\"\"") + "\""
     }
