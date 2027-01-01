@@ -85,6 +85,7 @@ public class MainActivity extends FragmentActivity {
     private boolean isRecording = false;
     private boolean pickerInProgress = false;
     private boolean nativeMigrationMode = false;
+    private boolean nativeMigrationPinVerified = false;
     private boolean nativeMigrationResultSent = false;
     private ValueCallback<Uri[]> filePathCallback;
     private String pendingExportContent;
@@ -99,6 +100,7 @@ public class MainActivity extends FragmentActivity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         nativeMigrationMode = getIntent() != null && getIntent().getBooleanExtra("native_migration_mode", false);
+        nativeMigrationPinVerified = getIntent() != null && getIntent().getBooleanExtra("native_pin_verified", false);
         captureIncomingIntent(getIntent());
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         if (getSharedPreferences("note_lock", MODE_PRIVATE).contains("salt")) {
@@ -161,7 +163,7 @@ public class MainActivity extends FragmentActivity {
         web.addJavascriptInterface(new NoteBridge(), "NoteDevice");
         setContentView(web);
         if (nativeMigrationMode &&
-            !getSharedPreferences("note_lock", MODE_PRIVATE).contains("salt")) {
+            (!getSharedPreferences("note_lock", MODE_PRIVATE).contains("salt") || nativeMigrationPinVerified)) {
             web.setAlpha(0f);
         }
         web.loadUrl("https://appassets.androidplatform.net/assets/index.html");
@@ -170,6 +172,7 @@ public class MainActivity extends FragmentActivity {
     private void startNativeMigrationExport() {
         if (!nativeMigrationMode || web == null || nativeMigrationResultSent) return;
         String script = "(function pollLegacyStore() {" +
+            "if (" + nativeMigrationPinVerified + " && typeof unlocked !== 'undefined') unlocked = true;" +
             "if (typeof storageReady === 'undefined' || !storageReady) { setTimeout(pollLegacyStore, 180); return; }" +
             "if (storageFailure) { NoteDevice.failNativeMigration('تعذّر فتح قاعدة بيانات الإصدار السابق. لم يتم تعديلها.'); return; }" +
             "if (typeof unlocked !== 'undefined' && !unlocked) { setTimeout(pollLegacyStore, 180); return; }" +
