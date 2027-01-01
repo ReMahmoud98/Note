@@ -87,8 +87,9 @@ object NativePdfExporter {
                 val currentCanvas = canvas ?: error("PDF page is not available")
                 val lineTop = layout.getLineTop(line).toFloat()
                 currentCanvas.save()
-                currentCanvas.translate(LEFT, y - lineTop)
-                currentCanvas.clipRect(0f, lineTop + y - lineTop, RIGHT - LEFT, lineTop + y - lineTop + lineHeight)
+                currentCanvas.translate(LEFT, y)
+                currentCanvas.clipRect(0f, 0f, RIGHT - LEFT, lineHeight)
+                currentCanvas.translate(0f, -lineTop)
                 layout.draw(currentCanvas)
                 currentCanvas.restore()
                 y += lineHeight
