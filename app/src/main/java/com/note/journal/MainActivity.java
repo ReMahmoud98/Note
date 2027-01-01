@@ -339,11 +339,11 @@ public class MainActivity extends FragmentActivity {
 
     public class NoteBridge {
         @JavascriptInterface public void finishNativeMigration(String json) {
-            runOnUiThread(() -> finishNativeMigration(json, null));
+            runOnUiThread(() -> MainActivity.this.finishNativeMigration(json, null));
         }
 
         @JavascriptInterface public void failNativeMigration(String reason) {
-            runOnUiThread(() -> finishNativeMigration(null, reason));
+            runOnUiThread(() -> MainActivity.this.finishNativeMigration(null, reason));
         }
 
         @JavascriptInterface public void setSecureScreen(boolean secure) {
