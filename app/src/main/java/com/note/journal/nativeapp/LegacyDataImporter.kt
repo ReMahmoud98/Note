@@ -106,7 +106,7 @@ object LegacyDataImporter {
                         reminderAt = item.time("reminder"),
                         repeatRule = item.optString("repeat").takeIf { it in setOf("none", "daily", "weekly", "monthly") } ?: "none",
                         noteColor = item.optString("color").take(16),
-                        locked = item.optBoolean("locked"),
+                        locked = item.optBoolean("locked") && NativePinSecurity.isConfigured(context),
                         createdAt = item.time("created"),
                         updatedAt = item.time("updated")
                     )
