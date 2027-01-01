@@ -69,7 +69,7 @@ jobs:
           retention-days: 2
 
       - name: Run Android unit tests
-        run: gradle --no-daemon :app:testDebugUnitTest
+        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
 
       - name: Run Android lint
         run: gradle --no-daemon :app:lintDebug
