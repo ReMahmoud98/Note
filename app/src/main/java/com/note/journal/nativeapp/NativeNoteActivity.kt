@@ -713,13 +713,45 @@ private fun SubscriberEditorDialog(initial: SubscriberEntity, onDismiss: () -> U
 }
 
 @Composable
-private fun NativeNotesScreen(viewModel: NativeNotesViewModel) {
+private fun NativeNotesScreen(
+    viewModel: NativeNotesViewModel,
+    requestedNoteId: String?,
+    onRequestedNoteHandled: () -> Unit,
+    newNoteRequested: Boolean,
+    onNewNoteHandled: () -> Unit
+) {
+    val context = LocalContext.current
     val notes by viewModel.notes.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
     var editing by remember { mutableStateOf<NoteEntity?>(null) }
     var deleting by remember { mutableStateOf<NoteEntity?>(null) }
+    var lockedNotice by remember { mutableStateOf(false) }
+
+    LaunchedEffect(requestedNoteId) {
+        if (!requestedNoteId.isNullOrBlank()) {
+            val target = viewModel.findById(requestedNoteId)
+            if (target == null || target.deleted) {
+                lockedNotice = false
+            } else if (target.locked) {
+                lockedNotice = true
+            } else {
+                editing = target
+            }
+            onRequestedNoteHandled()
+        }
+    }
+    LaunchedEffect(newNoteRequested) {
+        if (newNoteRequested) {
+            editing = NoteEntity(id = UUID.randomUUID().toString(), title = "")
+            onNewNoteHandled()
+        }
+    }
+
     val visible = remember(notes, query) {
-        notes.filter { it.title.contains(query, true) || it.body.contains(query, true) || it.category.contains(query, true) }
+        notes.filter {
+            if (it.locked) query.isBlank()
+            else it.title.contains(query, true) || it.body.contains(query, true) || it.category.contains(query, true)
+        }
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -747,19 +779,39 @@ private fun NativeNotesScreen(viewModel: NativeNotesViewModel) {
             ) {
                 items(visible, key = { it.id }) { note ->
                     Card(
-                        Modifier.fillMaxWidth().clickable { editing = note },
+                        Modifier.fillMaxWidth().clickable {
+                            if (note.locked) lockedNotice = true else editing = note
+                        },
                         shape = RoundedCornerShape(18.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                     ) {
                         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(note.title.ifBlank { "بدون عنوان" }, Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                                Text(when (note.kind) { "journal" -> "يوميات"; "tasks" -> "مهام"; else -> "ملاحظة" }, color = Forest, fontSize = 11.sp)
+                                Text(
+                                    if (note.locked) "ملاحظة محمية" else note.title.ifBlank { "بدون عنوان" },
+                                    Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 16.sp
+                                )
+                                Text(
+                                    if (note.locked) "مقفلة" else when (note.kind) { "journal" -> "يوميات"; "tasks" -> "مهام"; else -> "ملاحظة" },
+                                    color = Forest, fontSize = 11.sp
+                                )
                             }
-                            if (note.body.isNotBlank()) Text(note.body.take(180), color = MaterialTheme.colorScheme.onSurface.copy(alpha = .72f), fontSize = 13.sp)
+                            if (!note.locked && note.body.isNotBlank()) {
+                                Text(note.body.take(180), color = MaterialTheme.colorScheme.onSurface.copy(alpha = .72f), fontSize = 13.sp)
+                            }
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(formatDate(note.updatedAt), color = MaterialTheme.colorScheme.onSurface.copy(alpha = .52f), fontSize = 10.sp, modifier = Modifier.weight(1f))
-                                IconButton(onClick = { deleting = note }) { Icon(Icons.Filled.Delete, "حذف", tint = Danger) }
+                                val reminderLabel = if (note.reminderAt > System.currentTimeMillis()) " · تذكير" else ""
+                                Text(
+                                    formatDate(note.updatedAt) + reminderLabel,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = .52f),
+                                    fontSize = 10.sp,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (!note.locked) {
+                                    IconButton(onClick = { deleting = note }) {
+                                        Icon(Icons.Filled.Delete, "حذف", tint = Danger)
+                                    }
+                                }
                             }
                         }
                     }
@@ -768,29 +820,96 @@ private fun NativeNotesScreen(viewModel: NativeNotesViewModel) {
         }
     }
     editing?.let { note ->
-        NoteEditorDialog(note, onDismiss = { editing = null }, onSave = { viewModel.save(it); editing = null })
+        NoteEditorDialog(
+            initial = note,
+            onDismiss = { editing = null },
+            onSave = { saved ->
+                viewModel.save(saved)
+                if (saved.reminderAt > System.currentTimeMillis()) {
+                    val body = saved.body.ifBlank { saved.tasksJson.take(120) }
+                    NativeReminderScheduler.schedule(
+                        context, saved.id, saved.title.ifBlank { "نوتة" }, body,
+                        saved.reminderAt, saved.repeatRule
+                    )
+                } else {
+                    NativeReminderScheduler.cancel(context, saved.id)
+                }
+                editing = null
+            }
+        )
     }
     deleting?.let { note ->
         AlertDialog(
             onDismissRequest = { deleting = null },
             title = { Text("حذف الملاحظة؟") },
-            confirmButton = { TextButton(onClick = { viewModel.delete(note.id); deleting = null }) { Text("حذف", color = Danger) } },
+            confirmButton = {
+                TextButton(onClick = {
+                    NativeReminderScheduler.cancel(context, note.id)
+                    viewModel.delete(note.id)
+                    deleting = null
+                }) { Text("حذف", color = Danger) }
+            },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text("إلغاء") } }
+        )
+    }
+    if (lockedNotice) {
+        AlertDialog(
+            onDismissRequest = { lockedNotice = false },
+            title = { Text("ملاحظة محمية") },
+            text = { Text("هذه الملاحظة مقفلة. لن يظهر محتواها قبل تفعيل آلية فتح القفل الأصلية في التطبيق الجديد.") },
+            confirmButton = { TextButton(onClick = { lockedNotice = false }) { Text("حسناً") } }
         )
     }
 }
 
 @Composable
 private fun NoteEditorDialog(initial: NoteEntity, onDismiss: () -> Unit, onSave: (NoteEntity) -> Unit) {
+    val context = LocalContext.current
     var title by remember(initial.id) { mutableStateOf(initial.title) }
     var body by remember(initial.id) { mutableStateOf(initial.body) }
     var category by remember(initial.id) { mutableStateOf(initial.category) }
     var kind by remember(initial.id) { mutableStateOf(initial.kind) }
+    var reminderAt by remember(initial.id) { mutableLongStateOf(initial.reminderAt) }
+    var repeatRule by remember(initial.id) { mutableStateOf(initial.repeatRule) }
     var error by remember(initial.id) { mutableStateOf(false) }
+
+    fun chooseReminderDate() {
+        val calendar = Calendar.getInstance().apply {
+            if (reminderAt > System.currentTimeMillis()) timeInMillis = reminderAt
+        }
+        DatePickerDialog(
+            context,
+            { _, year, month, day ->
+                val selected = Calendar.getInstance().apply {
+                    timeInMillis = reminderAt.takeIf { it > System.currentTimeMillis() } ?: System.currentTimeMillis()
+                    set(Calendar.YEAR, year)
+                    set(Calendar.MONTH, month)
+                    set(Calendar.DAY_OF_MONTH, day)
+                }
+                TimePickerDialog(
+                    context,
+                    { _, hour, minute ->
+                        selected.set(Calendar.HOUR_OF_DAY, hour)
+                        selected.set(Calendar.MINUTE, minute)
+                        selected.set(Calendar.SECOND, 0)
+                        selected.set(Calendar.MILLISECOND, 0)
+                        reminderAt = selected.timeInMillis
+                    },
+                    selected.get(Calendar.HOUR_OF_DAY),
+                    selected.get(Calendar.MINUTE),
+                    true
+                ).show()
+            },
+            calendar.get(Calendar.YEAR),
+            calendar.get(Calendar.MONTH),
+            calendar.get(Calendar.DAY_OF_MONTH)
+        ).apply { datePicker.minDate = System.currentTimeMillis() }.show()
+    }
+
     Dialog(onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxWidth(.94f), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
             Column(
-                Modifier.fillMaxWidth().height(620.dp).verticalScroll(rememberScrollState()).padding(18.dp),
+                Modifier.fillMaxWidth().height(680.dp).verticalScroll(rememberScrollState()).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(11.dp)
             ) {
                 Text(if (initial.title.isBlank()) "ملاحظة جديدة" else "تعديل الملاحظة", fontSize = 21.sp, fontWeight = FontWeight.Bold)
@@ -801,12 +920,44 @@ private fun NoteEditorDialog(initial: NoteEntity, onDismiss: () -> Unit, onSave:
                 }
                 OutlinedTextField(title, { title = it; error = false }, Modifier.fillMaxWidth(), label = { Text("العنوان") }, singleLine = true)
                 OutlinedTextField(category, { category = it }, Modifier.fillMaxWidth(), label = { Text("التصنيف") }, singleLine = true)
-                OutlinedTextField(body, { body = it }, Modifier.fillMaxWidth().height(260.dp), label = { Text("المحتوى") })
+                OutlinedTextField(body, { body = it }, Modifier.fillMaxWidth().height(230.dp), label = { Text("المحتوى") })
+                HorizontalDivider()
+                Text("التذكير", fontWeight = FontWeight.Bold)
+                Text(
+                    if (reminderAt > System.currentTimeMillis()) formatReminderDate(reminderAt) else "لا يوجد تذكير مضبوط",
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = .68f),
+                    fontSize = 12.sp
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    OutlinedButton(onClick = { chooseReminderDate() }, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Filled.NotificationsActive, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("تحديد موعد")
+                    }
+                    OutlinedButton(
+                        onClick = { reminderAt = 0L; repeatRule = "none" },
+                        modifier = Modifier.weight(1f),
+                        enabled = reminderAt > 0L
+                    ) { Text("إلغاء التذكير") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    FilterChip(repeatRule == "none", { repeatRule = "none" }, label = { Text("مرة واحدة") })
+                    FilterChip(repeatRule == "daily", { repeatRule = "daily" }, label = { Text("يومي") })
+                    FilterChip(repeatRule == "weekly", { repeatRule = "weekly" }, label = { Text("أسبوعي") })
+                    FilterChip(repeatRule == "monthly", { repeatRule = "monthly" }, label = { Text("شهري") })
+                }
                 if (error) Text("اكتب عنواناً أو محتوى للملاحظة.", color = Danger, fontSize = 12.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = {
                         if (title.isBlank() && body.isBlank()) error = true
-                        else onSave(initial.copy(title = title.trim(), body = body, category = category.trim(), kind = kind))
+                        else {
+                            val safeReminder = reminderAt.takeIf { it > System.currentTimeMillis() } ?: 0L
+                            onSave(initial.copy(
+                                title = title.trim(), body = body, category = category.trim(),
+                                kind = kind, reminderAt = safeReminder,
+                                repeatRule = if (safeReminder > 0L) repeatRule else "none"
+                            ))
+                        }
                     }, Modifier.weight(1f)) { Text("حفظ") }
                     OutlinedButton(onDismiss, Modifier.weight(1f)) { Text("إلغاء") }
                 }
@@ -814,6 +965,7 @@ private fun NoteEditorDialog(initial: NoteEntity, onDismiss: () -> Unit, onSave:
         }
     }
 }
+
 
 @Composable
 private fun LedgerScanReviewDialog(
@@ -1011,6 +1163,9 @@ private fun NativeSettingsScreen(
 }
 
 private fun formatAmount(value: Double): String = DecimalFormat("#,##0.##").format(value)
+
+private fun formatReminderDate(timestamp: Long): String =
+    SimpleDateFormat("yyyy/MM/dd  HH:mm", Locale("ar")).format(Date(timestamp))
 
 private fun formatDate(timestamp: Long): String =
     SimpleDateFormat("yyyy/MM/dd", Locale("ar")).format(Date(timestamp))
