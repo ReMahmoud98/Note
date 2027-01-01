@@ -14,7 +14,6 @@ import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
-import kotlin.math.abs
 
 data class NativeBackupSummary(
     val subscribers: Int,
@@ -62,35 +61,38 @@ object NativeBackupManager {
         envelopeText: String,
         password: String
     ): NativeBackupSummary = withContext(Dispatchers.IO) {
-        require(password.length >= 10) { "كلمة المرور غير صالحة." }
         require(envelopeText.toByteArray(StandardCharsets.UTF_8).size <= MAX_BYTES) {
             "ملف النسخة الاحتياطية أكبر من الحد المسموح."
         }
         val envelope = JSONObject(envelopeText)
-        require(envelope.optString("format") == FORMAT && envelope.optInt("version") == VERSION) {
-            "صيغة النسخة الاحتياطية غير مدعومة."
+        val root = if (envelope.optString("format") != FORMAT) {
+            require(envelope.has("notes")) { "صيغة النسخة الاحتياطية غير مدعومة." }
+            // Older Note versions also allowed a user-selected plain JSON export.
+            envelope
+        } else {
+            require(password.length >= 10) { "كلمة المرور غير صالحة." }
+            require(envelope.optInt("version") == VERSION) { "إصدار النسخة الاحتياطية غير مدعوم." }
+            require(envelope.optString("kdf") == "PBKDF2-SHA256" &&
+                envelope.optString("cipher") == "AES-256-GCM"
+            ) { "إعدادات تشفير النسخة غير معروفة." }
+            val iterations = envelope.optInt("iterations", -1)
+            require(iterations in 100_000..1_000_000) { "عدد تكرارات التشفير غير صالح." }
+            val salt = Base64.decode(envelope.getString("salt"), Base64.NO_WRAP)
+            val iv = Base64.decode(envelope.getString("iv"), Base64.NO_WRAP)
+            val encrypted = Base64.decode(envelope.getString("payload"), Base64.NO_WRAP)
+            require(salt.size == 16 && iv.size == 12 && encrypted.size >= 16) {
+                "محتوى النسخة الاحتياطية غير مكتمل."
+            }
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, deriveKey(password, salt, iterations), GCMParameterSpec(128, iv))
+            val plain = try {
+                cipher.doFinal(encrypted)
+            } catch (_: Exception) {
+                error("كلمة المرور غير صحيحة أو أن ملف النسخة تالف.")
+            }
+            require(plain.size <= MAX_BYTES) { "محتوى النسخة أكبر من الحد المسموح." }
+            JSONObject(String(plain, StandardCharsets.UTF_8))
         }
-        require(envelope.optString("kdf") == "PBKDF2-SHA256" &&
-            envelope.optString("cipher") == "AES-256-GCM"
-        ) { "إعدادات تشفير النسخة غير معروفة." }
-        val iterations = envelope.optInt("iterations", -1)
-        require(iterations in 100_000..1_000_000) { "عدد تكرارات التشفير غير صالح." }
-        val salt = Base64.decode(envelope.getString("salt"), Base64.NO_WRAP)
-        val iv = Base64.decode(envelope.getString("iv"), Base64.NO_WRAP)
-        val encrypted = Base64.decode(envelope.getString("payload"), Base64.NO_WRAP)
-        require(salt.size == 16 && iv.size == 12 && encrypted.size >= 16) {
-            "محتوى النسخة الاحتياطية غير مكتمل."
-        }
-
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, deriveKey(password, salt, iterations), GCMParameterSpec(128, iv))
-        val plain = try {
-            cipher.doFinal(encrypted)
-        } catch (_: Exception) {
-            error("كلمة المرور غير صحيحة أو أن ملف النسخة تالف.")
-        }
-        require(plain.size <= MAX_BYTES) { "محتوى النسخة أكبر من الحد المسموح." }
-        val root = JSONObject(String(plain, StandardCharsets.UTF_8))
         val subscriberArray = root.optJSONArray("subscribers") ?: JSONArray()
         val noteArray = root.optJSONArray("notes") ?: JSONArray()
         val notebookArray = root.optJSONArray("notebooks") ?: JSONArray()
@@ -143,7 +145,7 @@ object NativeBackupManager {
                         repeatRule = item.optString("repeat", item.optString("repeatRule"))
                             .takeIf { it in setOf("none", "daily", "weekly", "monthly") } ?: "none",
                         noteColor = item.optString("color", item.optString("noteColor")).take(16),
-                        locked = item.optBoolean("locked"),
+                        locked = item.optBoolean("locked") && NativePinSecurity.isConfigured(context),
                         createdAt = item.time("created"),
                         updatedAt = item.time("updated")
                     )
