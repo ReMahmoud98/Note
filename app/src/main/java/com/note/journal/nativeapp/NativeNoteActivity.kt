@@ -1627,7 +1627,9 @@ private fun NoteEditorDialog(initial: NoteEntity, pinConfigured: Boolean, onDism
                 if (error) Text("اكتب عنواناً أو محتوى للملاحظة.", color = Danger, fontSize = 12.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = {
-                        if (title.isBlank() && body.isBlank()) error = true
+                        if (title.isBlank() && body.isBlank() && taskItems.isEmpty() &&
+                            attachedImages.isEmpty() && attachedAudio.isEmpty()
+                        ) error = true
                         else {
                             val safeReminder = reminderAt.takeIf { it > System.currentTimeMillis() } ?: 0L
                             onSave(initial.copy(
