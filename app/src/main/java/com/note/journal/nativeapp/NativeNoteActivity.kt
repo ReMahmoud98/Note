@@ -8,6 +8,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.TimePickerDialog
 import android.content.Intent
+import android.os.Parcelable
 import android.graphics.Bitmap
 import android.media.MediaRecorder
 import android.media.MediaPlayer
@@ -65,8 +66,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.note.journal.MainActivity
@@ -95,6 +99,7 @@ class NativeNoteActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         requestedNoteId.value = intent?.getStringExtra("note_id")
         newNoteRequested.value = intent?.action == "com.note.journal.NEW_NOTE"
+        handleSharedIntent(intent)
         pinConfiguredState.value = NativePinSecurity.isConfigured(this)
         pinUnlockedState.value = !pinConfiguredState.value
         if (pinConfiguredState.value) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -157,6 +162,46 @@ class NativeNoteActivity : ComponentActivity() {
         setIntent(intent)
         requestedNoteId.value = intent.getStringExtra("note_id")
         newNoteRequested.value = intent.action == "com.note.journal.NEW_NOTE"
+        handleSharedIntent(intent)
+    }
+
+    private fun handleSharedIntent(intent: Intent?) {
+        if (intent == null) return
+        val action = intent.action ?: return
+        val mime = intent.type.orEmpty()
+        if (action != Intent.ACTION_SEND && action != Intent.ACTION_SEND_MULTIPLE) return
+        val sharedText = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty()
+        val title = intent.getStringExtra(Intent.EXTRA_SUBJECT)?.take(160).orEmpty()
+        val uris = when {
+            action == Intent.ACTION_SEND && mime.startsWith("image/") -> {
+                @Suppress("DEPRECATION")
+                listOfNotNull(intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
+            }
+            action == Intent.ACTION_SEND_MULTIPLE && mime.startsWith("image/") -> {
+                @Suppress("DEPRECATION")
+                intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)?.take(8).orEmpty()
+            }
+            else -> emptyList()
+        }
+        lifecycleScope.launch {
+            val images = withContext(Dispatchers.IO) {
+                uris.mapNotNull { uri ->
+                    runCatching { NativeImageAttachments.fromUri(this@NativeNoteActivity, uri) }.getOrNull()
+                }.take(8)
+            }
+            if (sharedText.isNotBlank() || images.isNotEmpty()) {
+                val now = System.currentTimeMillis()
+                val note = NoteEntity(
+                    id = UUID.randomUUID().toString(),
+                    title = title.ifBlank { if (images.isNotEmpty()) "صور مشتركة" else "محتوى مشترك" },
+                    body = sharedText.take(250_000),
+                    imagesJson = NativeImageAttachments.encode(images),
+                    createdAt = now,
+                    updatedAt = now
+                )
+                NativeDatabase.get(this@NativeNoteActivity).noteDao().upsert(note)
+            }
+        }
     }
 
     override fun onStop() {
