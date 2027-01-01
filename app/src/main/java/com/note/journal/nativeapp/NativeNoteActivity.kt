@@ -92,6 +92,7 @@ class NativeNoteActivity : ComponentActivity() {
     private val newNoteRequested = mutableStateOf(false)
     private val pinConfiguredState = mutableStateOf(false)
     private val pinUnlockedState = mutableStateOf(false)
+    private var skipNextStopLock = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -150,6 +151,7 @@ class NativeNoteActivity : ComponentActivity() {
                         }
                         removed
                     },
+                    onLegacyMigrationLaunching = { skipNextStopLock = true },
                 )
             }
         }
@@ -203,8 +205,13 @@ class NativeNoteActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        if (pinConfiguredState.value) pinUnlockedState.value = false
+        if (pinConfiguredState.value && !skipNextStopLock) pinUnlockedState.value = false
         super.onStop()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        skipNextStopLock = false
     }
 
     private fun createReminderChannel() {
