@@ -2504,10 +2504,21 @@ private fun formatDate(timestamp: Long): String =
     SimpleDateFormat("yyyy/MM/dd", Locale("ar")).format(Date(timestamp))
 
 private fun normalizeLocalPhone(raw: String): String {
-    val digits = raw.filter(Char::isDigit)
+    val arabic = "٠١٢٣٤٥٦٧٨٩"
+    val persian = "۰۱۲۳۴۵۶۷۸۹"
+    val western = raw.map { character ->
+        val arabicIndex = arabic.indexOf(character)
+        val persianIndex = persian.indexOf(character)
+        when {
+            arabicIndex >= 0 -> ('0'.code + arabicIndex).toChar()
+            persianIndex >= 0 -> ('0'.code + persianIndex).toChar()
+            else -> character
+        }
+    }.joinToString("")
+    val digits = western.filter(Char::isDigit)
     return when {
         digits.length == 12 && digits.startsWith("970") -> "0" + digits.substring(3)
         digits.length == 9 && (digits.startsWith("59") || digits.startsWith("56")) -> "0$digits"
-        else -> raw.filter { it.isDigit() || it == '+' }
+        else -> western.filter { it.isDigit() || it == '+' }
     }
 }
