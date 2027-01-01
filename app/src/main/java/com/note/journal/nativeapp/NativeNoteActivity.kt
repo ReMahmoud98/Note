@@ -50,10 +50,12 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -98,13 +100,19 @@ class NativeNoteActivity : ComponentActivity() {
             var darkMode by rememberSaveable {
                 mutableStateOf(preferences.getBoolean("dark_mode", false))
             }
-            LaunchedEffect(darkMode) {
-                preferences.edit().putBoolean("dark_mode", darkMode).apply()
+            var fontScale by rememberSaveable {
+                mutableFloatStateOf(preferences.getFloat("font_scale", 1f).coerceIn(.85f, 1.3f))
             }
-            NativeNoteTheme(darkMode) {
+            LaunchedEffect(darkMode, fontScale) {
+                preferences.edit().putBoolean("dark_mode", darkMode)
+                    .putFloat("font_scale", fontScale).apply()
+            }
+            NativeNoteTheme(darkMode, fontScale) {
                 NativeNoteRoot(
                     darkMode = darkMode,
                     onDarkModeChanged = { darkMode = it },
+                    fontScale = fontScale,
+                    onFontScaleChanged = { fontScale = it },
                     requestedNoteId = requestedNoteId.value,
                     onRequestedNoteHandled = { requestedNoteId.value = null },
                     newNoteRequested = newNoteRequested.value,
@@ -165,7 +173,8 @@ class NativeNoteActivity : ComponentActivity() {
 }
 
 @Composable
-private fun NativeNoteTheme(darkMode: Boolean, content: @Composable () -> Unit) {
+private fun NativeNoteTheme(darkMode: Boolean, fontScale: Float, content: @Composable () -> Unit) {
+    val density = LocalDensity.current
     val scheme = if (darkMode) {
         darkColorScheme(
             primary = Color(0xFF62B69D), secondary = Color(0xFFE0BD70),
@@ -180,7 +189,11 @@ private fun NativeNoteTheme(darkMode: Boolean, content: @Composable () -> Unit) 
             onBackground = InkLight, onSurface = InkLight
         )
     }
-    MaterialTheme(colorScheme = scheme, content = content)
+    CompositionLocalProvider(
+        LocalDensity provides Density(density.density, density.fontScale * fontScale.coerceIn(.85f, 1.3f))
+    ) {
+        MaterialTheme(colorScheme = scheme, content = content)
+    }
 }
 
 private data class ScanDraftRow(
@@ -204,6 +217,8 @@ private enum class NativeTab(val label: String) {
 private fun NativeNoteRoot(
     darkMode: Boolean,
     onDarkModeChanged: (Boolean) -> Unit,
+    fontScale: Float,
+    onFontScaleChanged: (Float) -> Unit,
     requestedNoteId: String?,
     onRequestedNoteHandled: () -> Unit,
     newNoteRequested: Boolean,
@@ -349,7 +364,8 @@ private fun NativeNoteRoot(
                     NativeTab.SETTINGS -> NativeSettingsScreen(
                         darkMode, onDarkModeChanged, importMessage, launchLegacyImport,
                         pinConfigured, onChangePin, onRemovePin,
-                        backupMessage, startBackupExport, startBackupImport
+                        backupMessage, startBackupExport, startBackupImport,
+                        fontScale, onFontScaleChanged
                     )
                 }
             }
@@ -2099,7 +2115,9 @@ private fun NativeSettingsScreen(
     onRemovePin: (String) -> Boolean,
     backupMessage: String?,
     onStartBackupExport: () -> Unit,
-    onStartBackupImport: () -> Unit
+    onStartBackupImport: () -> Unit,
+    fontScale: Float,
+    onFontScaleChanged: (Float) -> Unit
 ) {
     var showPinDialog by remember { mutableStateOf(false) }
     var currentPin by remember { mutableStateOf("") }
@@ -2111,6 +2129,22 @@ private fun NativeSettingsScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text("الإعدادات", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("حجم الخط والواجهة", fontWeight = FontWeight.Bold)
+                Text("حجم النص: " + (fontScale * 100).toInt() + "%", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f), fontSize = 12.sp)
+                Slider(
+                    value = fontScale,
+                    onValueChange = onFontScaleChanged,
+                    valueRange = .85f..1.3f,
+                    steps = 8
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("أصغر", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f))
+                    Text("أكبر", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f))
+                }
+            }
+        }
         Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(if (darkMode) Icons.Filled.DarkMode else Icons.Filled.LightMode, null, tint = Gold)
