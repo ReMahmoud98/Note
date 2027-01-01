@@ -52,6 +52,8 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.note.journal.MainActivity
 import java.text.DecimalFormat
 import java.text.SimpleDateFormat
@@ -124,9 +126,6 @@ class NativeNoteActivity : ComponentActivity() {
                         }
                         removed
                     },
-                    backupMessage = backupMessage,
-                    onStartBackupExport = { startBackupExport() },
-                    onStartBackupImport = { backupImportLauncher.launch("application/json") }
                 )
             }
         }
@@ -209,6 +208,52 @@ private fun NativeNoteRoot(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var importMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    var backupMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    var backupDialogMode by rememberSaveable { mutableStateOf<String?>(null) }
+    var backupPassword by rememberSaveable { mutableStateOf("") }
+    var backupPasswordConfirm by rememberSaveable { mutableStateOf("") }
+    var backupError by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingBackupImportUri by remember { mutableStateOf<Uri?>(null) }
+    val createBackupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { destination ->
+        val password = backupPassword
+        if (destination != null) {
+            scope.launch {
+                backupMessage = try {
+                    val envelope = NativeBackupManager.createEncryptedBackup(context, password)
+                    withContext(Dispatchers.IO) {
+                        val output = context.contentResolver.openOutputStream(destination)
+                            ?: error("تعذّر فتح ملف الحفظ.")
+                        output.use { it.write(envelope.toByteArray(Charsets.UTF_8)) }
+                    }
+                    "تم إنشاء النسخة الاحتياطية المشفّرة بنجاح."
+                } catch (error: Exception) {
+                    error.message ?: "تعذّر إنشاء النسخة الاحتياطية."
+                }
+            }
+        }
+        backupPassword = ""
+        backupPasswordConfirm = ""
+    }
+    val chooseBackupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { source ->
+        if (source != null) {
+            pendingBackupImportUri = source
+            backupPassword = ""
+            backupPasswordConfirm = ""
+            backupError = null
+            backupDialogMode = "import"
+        }
+    }
+    val startBackupExport = {
+        backupPassword = ""
+        backupPasswordConfirm = ""
+        backupError = null
+        backupDialogMode = "export"
+    }
+    val startBackupImport = { chooseBackupLauncher.launch("application/json") }
     var selectedTab by rememberSaveable { mutableStateOf(NativeTab.HOME.name) }
     val tab = NativeTab.valueOf(selectedTab)
     LaunchedEffect(requestedNoteId) {
@@ -1628,10 +1673,7 @@ private fun NativeSettingsScreen(
     onImportLegacy: () -> Unit,
     pinConfigured: Boolean,
     onChangePin: (String, String) -> Boolean,
-    onRemovePin: (String) -> Boolean,
-    backupMessage: String?,
-    onStartBackupExport: () -> Unit,
-    onStartBackupImport: () -> Unit
+    onRemovePin: (String) -> Boolean
 ) {
     var showPinDialog by remember { mutableStateOf(false) }
     var currentPin by remember { mutableStateOf("") }
