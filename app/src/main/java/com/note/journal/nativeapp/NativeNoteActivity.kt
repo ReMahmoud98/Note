@@ -1097,6 +1097,191 @@ private fun SubscriberEditorDialog(initial: SubscriberEntity, onDismiss: () -> U
     }
 }
 
+
+private fun calendarDayStart(timestamp: Long): Long =
+    Calendar.getInstance().apply {
+        timeInMillis = timestamp
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+
+private fun calendarMonthStart(timestamp: Long): Long =
+    Calendar.getInstance().apply {
+        timeInMillis = timestamp
+        set(Calendar.DAY_OF_MONTH, 1)
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+
+@Composable
+private fun NativeCalendarScreen(
+    viewModel: NativeNotesViewModel,
+    onOpenNote: (String) -> Unit
+) {
+    val notes by viewModel.notes.collectAsStateWithLifecycle()
+    var monthStart by rememberSaveable { mutableLongStateOf(calendarMonthStart(System.currentTimeMillis())) }
+    var selectedDay by rememberSaveable { mutableLongStateOf(calendarDayStart(System.currentTimeMillis())) }
+    val month = remember(monthStart) {
+        Calendar.getInstance().apply { timeInMillis = monthStart }
+    }
+    val maxDays = month.getActualMaximum(Calendar.DAY_OF_MONTH)
+    val leadingDays = (month.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY + 7) % 7
+    val cells = remember(monthStart, maxDays, leadingDays) {
+        (List(leadingDays) { 0 } + (1..maxDays).toList()).chunked(7)
+    }
+    val monthLabel = remember(monthStart) {
+        SimpleDateFormat("MMMM yyyy", Locale("ar")).format(Date(monthStart))
+    }
+    val selectedLabel = remember(selectedDay) {
+        SimpleDateFormat("EEEE، dd/MM/yyyy", Locale("ar")).format(Date(selectedDay))
+    }
+    val selectedNotes = remember(notes, selectedDay) {
+        val nextDay = selectedDay + 24L * 60L * 60L * 1000L
+        notes.filter { !it.deleted && it.createdAt >= selectedDay && it.createdAt < nextDay }
+            .sortedByDescending { it.updatedAt }
+    }
+
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("التقويم", fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text("تابع ملاحظاتك حسب الأيام", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f))
+            }
+            IconButton(onClick = { selectedDay = calendarDayStart(System.currentTimeMillis()); monthStart = calendarMonthStart(selectedDay) }) {
+                Icon(Icons.Filled.Today, contentDescription = "اليوم")
+            }
+        }
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = {
+                        val updated = Calendar.getInstance().apply {
+                            timeInMillis = monthStart
+                            add(Calendar.MONTH, -1)
+                        }
+                        monthStart = calendarMonthStart(updated.timeInMillis)
+                    }) { Icon(Icons.Filled.ChevronRight, "الشهر السابق") }
+                    Text(monthLabel, Modifier.weight(1f), fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    IconButton(onClick = {
+                        val updated = Calendar.getInstance().apply {
+                            timeInMillis = monthStart
+                            add(Calendar.MONTH, 1)
+                        }
+                        monthStart = calendarMonthStart(updated.timeInMillis)
+                    }) { Icon(Icons.Filled.ChevronLeft, "الشهر التالي") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    listOf("أحد", "اثن", "ثلا", "أرب", "خمي", "جمع", "سبت").forEach { day ->
+                        Text(
+                            day,
+                            Modifier.weight(1f),
+                            fontSize = 10.sp,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = .62f)
+                        )
+                    }
+                }
+                cells.forEach { week ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        (week + List(7 - week.size) { 0 }).forEach { day ->
+                            if (day == 0) {
+                                Spacer(Modifier.weight(1f).height(44.dp))
+                            } else {
+                                val timestamp = Calendar.getInstance().apply {
+                                    timeInMillis = monthStart
+                                    set(Calendar.DAY_OF_MONTH, day)
+                                }.let { calendarDayStart(it.timeInMillis) }
+                                val hasNotes = notes.any { !it.deleted && calendarDayStart(it.createdAt) == timestamp }
+                                val selected = selectedDay == timestamp
+                                val today = calendarDayStart(System.currentTimeMillis()) == timestamp
+                                Surface(
+                                    modifier = Modifier.weight(1f).height(44.dp).clickable { selectedDay = timestamp },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (selected) MaterialTheme.colorScheme.primary
+                                        else if (today) MaterialTheme.colorScheme.primary.copy(alpha = .10f)
+                                        else Color.Transparent
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Text(
+                                            day.toString(),
+                                            fontWeight = if (selected || today) FontWeight.Bold else FontWeight.Normal,
+                                            color = if (selected) MaterialTheme.colorScheme.onPrimary
+                                                else MaterialTheme.colorScheme.onSurface
+                                        )
+                                        if (hasNotes) {
+                                            Box(
+                                                Modifier.padding(top = 2.dp).size(4.dp)
+                                                    .background(
+                                                        if (selected) MaterialTheme.colorScheme.onPrimary else Gold,
+                                                        CircleShape
+                                                    )
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(selectedLabel, Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text(selectedNotes.size.toString() + " عناصر", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f), fontSize = 12.sp)
+        }
+        if (selectedNotes.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text("لا توجد ملاحظات مسجلة لهذا اليوم.")
+            }
+        } else {
+            LazyColumn(
+                Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(bottom = 12.dp)
+            ) {
+                items(selectedNotes, key = { it.id }) { note ->
+                    Card(
+                        Modifier.fillMaxWidth().clickable { onOpenNote(note.id) },
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    if (note.locked) "ملاحظة محمية" else note.title.ifBlank { "بدون عنوان" },
+                                    Modifier.weight(1f),
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    when (note.kind) { "journal" -> "يوميات"; "tasks" -> "مهام"; else -> "ملاحظة" },
+                                    color = Forest,
+                                    fontSize = 11.sp
+                                )
+                            }
+                            if (!note.locked && note.body.isNotBlank()) {
+                                Text(note.body.take(140), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .72f))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun NativeNotesScreen(
     viewModel: NativeNotesViewModel,
