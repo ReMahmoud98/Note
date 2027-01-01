@@ -1715,7 +1715,7 @@ private fun NoteEditorDialog(initial: NoteEntity, pinConfigured: Boolean, onDism
                                 repeatRule = if (safeReminder > 0L) repeatRule else "none"
                             ))
                         }
-                    }, Modifier.weight(1f)) { Text("حفظ") }
+                    }, Modifier.weight(1f), enabled = !recording && !attachmentBusy) { Text("حفظ") }
                     OutlinedButton(onDismiss, Modifier.weight(1f)) { Text("إلغاء") }
                 }
             }
