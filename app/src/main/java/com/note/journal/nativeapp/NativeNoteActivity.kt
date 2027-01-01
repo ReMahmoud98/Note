@@ -147,6 +147,11 @@ class NativeNoteActivity : ComponentActivity() {
         newNoteRequested.value = intent.action == "com.note.journal.NEW_NOTE"
     }
 
+    override fun onStop() {
+        if (pinConfiguredState.value) pinUnlockedState.value = false
+        super.onStop()
+    }
+
     private fun createReminderChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
@@ -219,8 +224,8 @@ private fun NativeNoteRoot(
     var importMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var backupMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var backupDialogMode by rememberSaveable { mutableStateOf<String?>(null) }
-    var backupPassword by rememberSaveable { mutableStateOf("") }
-    var backupPasswordConfirm by rememberSaveable { mutableStateOf("") }
+    var backupPassword by remember { mutableStateOf("") }
+    var backupPasswordConfirm by remember { mutableStateOf("") }
     var backupError by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingBackupImportUri by remember { mutableStateOf<Uri?>(null) }
     val createBackupLauncher = rememberLauncherForActivityResult(
@@ -470,7 +475,7 @@ private fun NativeNoteRoot(
 
 @Composable
 private fun NativeLockScreen(onVerifyPin: (String) -> NativePinCheck) {
-    var pin by rememberSaveable { mutableStateOf("") }
+    var pin by remember { mutableStateOf("") }
     var message by rememberSaveable { mutableStateOf<String?>(null) }
     Column(
         Modifier.fillMaxSize().padding(26.dp),
