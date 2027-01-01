@@ -92,6 +92,19 @@ private fun NativeNoteTheme(darkMode: Boolean, content: @Composable () -> Unit) 
     MaterialTheme(colorScheme = scheme, content = content)
 }
 
+private data class ScanDraftRow(
+    val id: String,
+    val fullName: String,
+    val phone: String,
+    val address: String,
+    val amount: String,
+    val accumulated: String,
+    val required: String,
+    val confidence: Int,
+    val selected: Boolean,
+    val status: String = "active"
+)
+
 private enum class NativeTab(val label: String) {
     HOME("الرئيسية"), NOTES("الملاحظات"), SUBSCRIBERS("المشتركين"), SETTINGS("الإعدادات")
 }
