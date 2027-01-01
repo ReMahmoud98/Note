@@ -2026,7 +2026,10 @@ private fun NativeSettingsScreen(
     onImportLegacy: () -> Unit,
     pinConfigured: Boolean,
     onChangePin: (String, String) -> Boolean,
-    onRemovePin: (String) -> Boolean
+    onRemovePin: (String) -> Boolean,
+    backupMessage: String?,
+    onStartBackupExport: () -> Unit,
+    onStartBackupImport: () -> Unit
 ) {
     var showPinDialog by remember { mutableStateOf(false) }
     var currentPin by remember { mutableStateOf("") }
