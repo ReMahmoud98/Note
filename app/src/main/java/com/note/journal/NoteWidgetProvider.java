@@ -14,7 +14,7 @@ public class NoteWidgetProvider extends AppWidgetProvider {
     @Override public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
         ComponentName component = new ComponentName(context, NoteWidgetProvider.class);
         int[] widgetIds = ids == null ? manager.getAppWidgetIds(component) : ids;
-        Intent launch = new Intent(context, MainActivity.class);
+        Intent launch = new Intent(context, com.note.journal.nativeapp.NativeNoteActivity.class);
         launch.setAction(ACTION_NEW_NOTE);
         launch.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent pending = PendingIntent.getActivity(
