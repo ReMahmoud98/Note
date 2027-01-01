@@ -763,6 +763,149 @@ private fun NoteEditorDialog(initial: NoteEntity, onDismiss: () -> Unit, onSave:
 }
 
 @Composable
+private fun LedgerScanReviewDialog(
+    rows: List<ScanDraftRow>,
+    pageConfidence: Int,
+    onRowsChanged: (List<ScanDraftRow>) -> Unit,
+    onDismiss: () -> Unit,
+    onImport: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(.97f).fillMaxHeight(.94f),
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surface
+        ) {
+            Column(
+                Modifier.fillMaxSize().padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("مراجعة الكشف", fontWeight = FontWeight.Bold, fontSize = 21.sp)
+                        Text(
+                            "ثقة قراءة الصفحة: " + pageConfidence + "% · الملاحظات المكتوبة بالقلم مستبعدة",
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f),
+                            fontSize = 11.sp
+                        )
+                    }
+                    TextButton(onClick = onDismiss) { Text("إغلاق") }
+                }
+                Text(
+                    "راجع كل صف. السجلات التي ينقصها رقم الجوال أو كانت قراءتها ضعيفة غير محددة تلقائياً.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = .72f)
+                )
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(bottom = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    items(rows, key = { it.id }) { row ->
+                        LedgerCandidateReviewCard(row) { changed ->
+                            onRowsChanged(rows.map { if (it.id == changed.id) changed else it })
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = onImport, modifier = Modifier.weight(1f)) {
+                        Text("إضافة المحدد (" + rows.count { it.selected } + ")")
+                    }
+                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
+                        Text("إلغاء")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LedgerCandidateReviewCard(
+    row: ScanDraftRow,
+    onChanged: (ScanDraftRow) -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(17.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.background),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = row.selected, onCheckedChange = { onChanged(row.copy(selected = it)) })
+                Column(Modifier.weight(1f)) {
+                    Text("سجل · ثقة " + row.confidence + "%", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(
+                        if (row.phone.length >= 9) "تم التعرف على رقم الجوال" else "رقم الجوال يحتاج مراجعة",
+                        color = if (row.phone.length >= 9) Forest else Gold,
+                        fontSize = 11.sp
+                    )
+                }
+            }
+            OutlinedTextField(
+                value = row.fullName,
+                onValueChange = { onChanged(row.copy(fullName = it)) },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("الاسم") },
+                singleLine = true
+            )
+            OutlinedTextField(
+                value = row.phone,
+                onValueChange = { onChanged(row.copy(phone = it)) },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("رقم الجوال") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                singleLine = true
+            )
+            OutlinedTextField(
+                value = row.address,
+                onValueChange = { onChanged(row.copy(address = it)) },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("المنطقة") },
+                singleLine = true
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                OutlinedTextField(
+                    value = row.accumulated,
+                    onValueChange = { onChanged(row.copy(accumulated = it)) },
+                    modifier = Modifier.weight(1f),
+                    label = { Text("المتأخرات") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = row.amount,
+                    onValueChange = { onChanged(row.copy(amount = it)) },
+                    modifier = Modifier.weight(1f),
+                    label = { Text("المبلغ") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true
+                )
+            }
+            OutlinedTextField(
+                value = row.required,
+                onValueChange = { onChanged(row.copy(required = it)) },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("المطلوب") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                FilterChip(row.status == "active", { onChanged(row.copy(status = "active")) }, label = { Text("فعال") })
+                FilterChip(row.status == "disconnected", { onChanged(row.copy(status = "disconnected")) }, label = { Text("مفصول") })
+            }
+        }
+    }
+}
+
+@Composable
 private fun NativeSettingsScreen(
     darkMode: Boolean,
     onDarkModeChanged: (Boolean) -> Unit,
