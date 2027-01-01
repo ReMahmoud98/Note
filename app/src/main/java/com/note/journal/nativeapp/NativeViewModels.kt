@@ -39,3 +39,18 @@ class NativeNotesViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch { dao.deleteById(id) }
     }
 }
+
+class NativeNotebooksViewModel(application: Application) : AndroidViewModel(application) {
+    private val dao = NativeDatabase.get(application).notebookDao()
+
+    val notebooks: StateFlow<List<NotebookEntity>> =
+        dao.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun save(notebook: NotebookEntity) {
+        viewModelScope.launch { dao.upsert(notebook.copy(updatedAt = System.currentTimeMillis())) }
+    }
+
+    fun delete(id: String) {
+        viewModelScope.launch { dao.deleteById(id) }
+    }
+}
