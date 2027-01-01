@@ -264,7 +264,7 @@ private data class ScanDraftRow(
 )
 
 private enum class NativeTab(val label: String) {
-    HOME("الرئيسية"), NOTES("الملاحظات"), NOTEBOOKS("الدفاتر"), SUBSCRIBERS("المشتركين"), SETTINGS("الإعدادات")
+    HOME("الرئيسية"), NOTES("الملاحظات"), CALENDAR("التقويم"), NOTEBOOKS("الدفاتر"), SUBSCRIBERS("المشتركين"), SETTINGS("الإعدادات")
 }
 
 @Composable
@@ -392,6 +392,7 @@ private fun NativeNoteRoot(
                         val icon = when (item) {
                             NativeTab.HOME -> Icons.Filled.Home
                             NativeTab.NOTES -> Icons.Filled.Description
+                            NativeTab.CALENDAR -> Icons.Filled.CalendarToday
                             NativeTab.NOTEBOOKS -> Icons.Filled.MenuBook
                             NativeTab.SUBSCRIBERS -> Icons.Filled.Groups
                             NativeTab.SETTINGS -> Icons.Filled.Settings
@@ -422,6 +423,13 @@ private fun NativeNoteRoot(
                         pinConfigured,
                         onVerifyPin
                     )
+                    NativeTab.CALENDAR -> NativeCalendarScreen(notesVm) { note ->
+                        if (note.locked) {
+                            selectedTab = NativeTab.NOTES.name
+                        } else {
+                            selectedTab = NativeTab.NOTES.name
+                        }
+                    }
                     NativeTab.NOTEBOOKS -> NativeNotebooksScreen(notebooksVm)
                     NativeTab.SUBSCRIBERS -> NativeSubscribersScreen(subscriberVm)
                     NativeTab.SETTINGS -> NativeSettingsScreen(
