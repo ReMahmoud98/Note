@@ -180,7 +180,7 @@ private data class ScanDraftRow(
 )
 
 private enum class NativeTab(val label: String) {
-    HOME("الرئيسية"), NOTES("الملاحظات"), SUBSCRIBERS("المشتركين"), SETTINGS("الإعدادات")
+    HOME("الرئيسية"), NOTES("الملاحظات"), NOTEBOOKS("الدفاتر"), SUBSCRIBERS("المشتركين"), SETTINGS("الإعدادات")
 }
 
 @Composable
@@ -199,6 +199,7 @@ private fun NativeNoteRoot(
 ) {
     val subscriberVm: NativeSubscribersViewModel = viewModel()
     val notesVm: NativeNotesViewModel = viewModel()
+    val notebooksVm: NativeNotebooksViewModel = viewModel()
     val subscribers by subscriberVm.subscribers.collectAsStateWithLifecycle()
     val notes by notesVm.notes.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -250,6 +251,7 @@ private fun NativeNoteRoot(
                         val icon = when (item) {
                             NativeTab.HOME -> Icons.Filled.Home
                             NativeTab.NOTES -> Icons.Filled.Description
+                            NativeTab.NOTEBOOKS -> Icons.Filled.MenuBook
                             NativeTab.SUBSCRIBERS -> Icons.Filled.Groups
                             NativeTab.SETTINGS -> Icons.Filled.Settings
                         }
@@ -277,6 +279,7 @@ private fun NativeNoteRoot(
                         newNoteRequested,
                         onNewNoteHandled
                     )
+                    NativeTab.NOTEBOOKS -> NativeNotebooksScreen(notebooksVm)
                     NativeTab.SUBSCRIBERS -> NativeSubscribersScreen(subscriberVm)
                     NativeTab.SETTINGS -> NativeSettingsScreen(
                         darkMode, onDarkModeChanged, importMessage, launchLegacyImport,
