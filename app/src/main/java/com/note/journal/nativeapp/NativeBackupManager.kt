@@ -96,8 +96,8 @@ object NativeBackupManager {
         val subscriberArray = root.optJSONArray("subscribers") ?: JSONArray()
         val noteArray = root.optJSONArray("notes") ?: JSONArray()
         val notebookArray = root.optJSONArray("notebooks") ?: JSONArray()
-        require(noteArray.length() > 0 || subscriberArray.length() > 0 || notebookArray.length() > 0) {
-            "النسخة لا تحتوي على بيانات قابلة للاستعادة."
+        require(root.has("notes") || root.has("subscribers") || root.has("notebooks")) {
+            "النسخة لا تحتوي على هيكل بيانات صالح للاستعادة."
         }
 
         val subscribers = buildList {
