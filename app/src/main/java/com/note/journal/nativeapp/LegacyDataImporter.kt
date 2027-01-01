@@ -2,6 +2,13 @@ package com.note.journal.nativeapp
 
 import android.content.Context
 import org.json.JSONArray
+import android.util.Base64
+import java.io.File
+import java.nio.charset.StandardCharsets
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 import org.json.JSONObject
 import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
@@ -16,6 +23,33 @@ data class LegacyImportSummary(
 object LegacyDataImporter {
     private const val PREFS = "note_native_migration"
     private const val COMPLETED = "legacy_data_imported"
+    private const val LEGACY_DATA_KEY_ALIAS = "note_local_data_aes_gcm"
+
+    suspend fun importEncryptedFile(context: Context, path: String): LegacyImportSummary {
+        val file = File(path)
+        try {
+            val encrypted = withContext(Dispatchers.IO) { file.readText(StandardCharsets.UTF_8) }
+            val json = decryptLegacyPayload(encrypted)
+            return import(context, json)
+        } finally {
+            file.delete()
+        }
+    }
+
+    private fun decryptLegacyPayload(encoded: String): String {
+        val payload = Base64.decode(encoded, Base64.NO_WRAP)
+        require(payload.size >= 1 + 12 + 16 && payload[0].toInt() == 1) {
+            "ملف نقل البيانات غير صالح."
+        }
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val key = keyStore.getKey(LEGACY_DATA_KEY_ALIAS, null) as? SecretKey
+            ?: error("مفتاح تشفير الإصدار السابق غير موجود على هذا الجهاز.")
+        val iv = payload.copyOfRange(1, 13)
+        val ciphertext = payload.copyOfRange(13, payload.size)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
+        return String(cipher.doFinal(ciphertext), StandardCharsets.UTF_8)
+    }
 
     suspend fun import(context: Context, json: String): LegacyImportSummary = withContext(Dispatchers.IO) {
         val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
