@@ -1068,9 +1068,9 @@ private fun SubscriberEditorDialog(initial: SubscriberEntity, onDismiss: () -> U
                             when {
                                 name.isBlank() -> error = "يرجى إدخال اسم المشترك."
                                 parsedAmount == null || parsedAmount < 0.0 -> error = "أدخل مبلغاً صحيحاً."
-                                parsedAccumulated == null -> error = "أدخل قيمة صحيحة للمتراكم."
+                                parsedAccumulated == null || kotlin.math.abs(parsedAccumulated) > 1_000_000_000_000.0 -> error = "أدخل قيمة صحيحة للمتراكم."
                                 else -> onSave(initial.copy(
-                                    fullName = name.trim(), phone = phone.trim(), address = address.trim(),
+                                    fullName = name.trim(), phone = normalizeLocalPhone(phone.trim()), address = address.trim(),
                                     amount = parsedAmount, accumulated = parsedAccumulated,
                                     required = required.trim(), notes = notes.trim(), status = status,
                                     updatedAt = System.currentTimeMillis()
