@@ -72,12 +72,12 @@ object NativePdfExporter {
             val currentCanvas = canvas ?: return
             currentCanvas.drawText("Note", LEFT, PAGE_HEIGHT - 24f, footerPaint)
             currentCanvas.drawText(pageNumber.toString(), RIGHT - 10f, PAGE_HEIGHT - 24f, footerPaint)
-            page?.let(document::finishPage)
+            page?.let { document.finishPage(it) }
             page = null
             canvas = null
         }
 
-        fun drawLayout(layout: StaticLayout, paint: TextPaint) {
+        fun drawLayout(layout: StaticLayout) {
             for (line in 0 until layout.lineCount) {
                 val lineHeight = (layout.getLineBottom(line) - layout.getLineTop(line)).toFloat()
                 if (y + lineHeight > BOTTOM) {
@@ -106,10 +106,10 @@ object NativePdfExporter {
 
         try {
             startPage()
-            drawLayout(layoutFor(title.ifBlank { "ملاحظة" }, titlePaint, (RIGHT - LEFT).toInt()), titlePaint)
+            drawLayout(layoutFor(title.ifBlank { "ملاحظة" }, titlePaint, (RIGHT - LEFT).toInt()))
             if (subtitle.isNotBlank()) {
                 y += 5f
-                drawLayout(layoutFor(subtitle, subtitlePaint, (RIGHT - LEFT).toInt()), subtitlePaint)
+                drawLayout(layoutFor(subtitle, subtitlePaint, (RIGHT - LEFT).toInt()))
             }
             y += 14f
             val separator = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -125,7 +125,7 @@ object NativePdfExporter {
                     y += 10f
                 } else {
                     val layout = layoutFor(paragraph, bodyPaint, (RIGHT - LEFT).toInt())
-                    drawLayout(layout, bodyPaint)
+                    drawLayout(layout)
                     y += 7f
                 }
             }
