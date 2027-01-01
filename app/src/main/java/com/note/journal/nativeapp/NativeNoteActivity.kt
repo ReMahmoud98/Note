@@ -1649,6 +1649,7 @@ private fun NoteEditorDialog(initial: NoteEntity, pinConfigured: Boolean, onDism
     var kind by remember(initial.id) { mutableStateOf(initial.kind) }
     var priority by remember(initial.id) { mutableStateOf(initial.priority) }
     var noteColor by remember(initial.id) { mutableStateOf(initial.noteColor) }
+    var templateApplied by remember(initial.id) { mutableStateOf(false) }
     var reminderAt by remember(initial.id) { mutableLongStateOf(initial.reminderAt) }
     var repeatRule by remember(initial.id) { mutableStateOf(initial.repeatRule) }
     var pinned by remember(initial.id) { mutableStateOf(initial.pinned) }
@@ -1848,6 +1849,46 @@ private fun NoteEditorDialog(initial: NoteEntity, pinConfigured: Boolean, onDism
                 verticalArrangement = Arrangement.spacedBy(11.dp)
             ) {
                 Text(if (initial.title.isBlank()) "ملاحظة جديدة" else "تعديل الملاحظة", fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                if (!templateApplied && initial.title.isBlank() && initial.body.isBlank() && taskItems.isEmpty()) {
+                    Text("قوالب سريعة", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FilterChip(false, {
+                            val date = SimpleDateFormat("yyyy/MM/dd", Locale("ar")).format(Date())
+                            title = "يوميات $date"
+                            category = "يوميات"
+                            kind = "journal"
+                            body = "كيف كان يومك؟\\n\\nأهم ما حدث اليوم:\\n\\nأفكار وملاحظات:\\n\\nشيء أريد تذكره:"
+                            templateApplied = true
+                        }, label = { Text("يوميات") })
+                        FilterChip(false, {
+                            title = "محضر اجتماع"
+                            category = "اجتماعات"
+                            body = "التاريخ والوقت:\\n\\nالحضور:\\n\\nالمواضيع المطروحة:\\n\\nالقرارات:\\n\\nالمهام والمتابعة:"
+                            templateApplied = true
+                        }, label = { Text("اجتماع") })
+                        FilterChip(false, {
+                            title = "ملاحظات دراسة"
+                            category = "دراسة"
+                            body = "المادة أو الموضوع:\\n\\nالنقاط الرئيسية:\\n\\nمصطلحات مهمة:\\n\\nأسئلة للمراجعة:"
+                            templateApplied = true
+                        }, label = { Text("دراسة") })
+                        FilterChip(false, {
+                            title = "دفتر أفكار"
+                            category = "أفكار"
+                            body = "الفكرة:\\n\\nالتفاصيل:\\n\\nما الذي أحتاجه لتنفيذها؟\\n\\nملاحظات إضافية:"
+                            templateApplied = true
+                        }, label = { Text("أفكار") })
+                        FilterChip(false, {
+                            title = "قائمة مهام"
+                            category = "مهام"
+                            kind = "tasks"
+                            templateApplied = true
+                        }, label = { Text("مهام") })
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(kind == "notes", { kind = "notes" }, label = { Text("ملاحظة") })
                     FilterChip(kind == "journal", { kind = "journal" }, label = { Text("يوميات") })
