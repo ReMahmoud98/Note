@@ -334,15 +334,130 @@ private fun NativeNoteRoot(
                     NativeTab.SUBSCRIBERS -> NativeSubscribersScreen(subscriberVm)
                     NativeTab.SETTINGS -> NativeSettingsScreen(
                         darkMode, onDarkModeChanged, importMessage, launchLegacyImport,
-                        pinConfigured, onChangePin, onRemovePin
+                        pinConfigured, onChangePin, onRemovePin,
+                        backupMessage, startBackupExport, startBackupImport
                     )
                 }
             }
         }
-        }
+    }
+
+    if (backupDialogMode == "export" || backupDialogMode == "import") {
+        val exporting = backupDialogMode == "export"
+        AlertDialog(
+            onDismissRequest = {
+                backupDialogMode = null
+                backupPassword = ""
+                backupPasswordConfirm = ""
+                backupError = null
+            },
+            title = { Text(if (exporting) "إنشاء نسخة احتياطية" else "كلمة مرور النسخة") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        if (exporting) "اختر كلمة مرور قوية واحتفظ بها؛ ستحتاجها عند الاستعادة."
+                        else "أدخل كلمة مرور النسخة الاحتياطية المشفّرة."
+                    )
+                    OutlinedTextField(
+                        value = backupPassword,
+                        onValueChange = { backupPassword = it.take(128); backupError = null },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("كلمة المرور") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        singleLine = true
+                    )
+                    if (exporting) {
+                        OutlinedTextField(
+                            value = backupPasswordConfirm,
+                            onValueChange = { backupPasswordConfirm = it.take(128); backupError = null },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("تأكيد كلمة المرور") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            singleLine = true
+                        )
+                    }
+                    backupError?.let { Text(it, color = Danger, fontSize = 12.sp) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    when {
+                        backupPassword.length < 10 -> backupError = "استخدم كلمة مرور من 10 أحرف على الأقل."
+                        exporting && backupPassword != backupPasswordConfirm -> backupError = "تأكيد كلمة المرور غير مطابق."
+                        exporting -> {
+                            backupDialogMode = null
+                            createBackupLauncher.launch("Note-backup.json")
+                        }
+                        else -> backupDialogMode = "confirmRestore"
+                    }
+                }) { Text(if (exporting) "إنشاء الملف" else "متابعة الاستعادة") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    backupDialogMode = null
+                    backupPassword = ""
+                    backupPasswordConfirm = ""
+                    backupError = null
+                }) { Text("إلغاء") }
+            }
+        )
+    }
+
+    if (backupDialogMode == "confirmRestore") {
+        AlertDialog(
+            onDismissRequest = { backupDialogMode = null; backupPassword = "" },
+            title = { Text("استبدال بيانات التطبيق؟") },
+            text = { Text("سيتم استبدال المشتركين والملاحظات والدفاتر الحالية بمحتويات النسخة الاحتياطية. لا يمكن التراجع عن هذه العملية.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val source = pendingBackupImportUri
+                    val password = backupPassword
+                    backupDialogMode = null
+                    if (source == null) {
+                        backupMessage = "لم يتم اختيار ملف النسخة الاحتياطية."
+                    } else {
+                        scope.launch {
+                            backupMessage = try {
+                                val envelope = withContext(Dispatchers.IO) {
+                                    val input = context.contentResolver.openInputStream(source)
+                                        ?: error("تعذّر فتح ملف النسخة.")
+                                    input.use {
+                                        val bytes = it.readBytes()
+                                        require(bytes.size <= 80 * 1024 * 1024) {
+                                            "ملف النسخة أكبر من الحد المسموح."
+                                        }
+                                        String(bytes, Charsets.UTF_8)
+                                    }
+                                }
+                                val summary = NativeBackupManager.restoreEncryptedBackup(context, envelope, password)
+                                val restoredNotes = NativeDatabase.get(context).noteDao().getAll()
+                                restoredNotes.filter { !it.deleted && it.reminderAt > System.currentTimeMillis() }.forEach { note ->
+                                    NativeReminderScheduler.schedule(
+                                        context, note.id, note.title.ifBlank { "نوتة" },
+                                        note.body.ifBlank { note.tasksJson.take(120) },
+                                        note.reminderAt, note.repeatRule
+                                    )
+                                }
+                                "تمت الاستعادة: " + summary.subscribers + " مشترك، " +
+                                    summary.notes + " ملاحظة، و" + summary.notebooks + " دفتر."
+                            } catch (error: Exception) {
+                                error.message ?: "تعذّرت استعادة النسخة الاحتياطية."
+                            } finally {
+                                backupPassword = ""
+                                pendingBackupImportUri = null
+                            }
+                        }
+                    }
+                }) { Text("استبدال واستعادة", color = Danger) }
+            },
+            dismissButton = {
+                TextButton(onClick = { backupDialogMode = null; backupPassword = ""; pendingBackupImportUri = null }) {
+                    Text("إلغاء")
+                }
+            }
+        )
     }
 }
-
 
 @Composable
 private fun NativeLockScreen(onVerifyPin: (String) -> NativePinCheck) {
