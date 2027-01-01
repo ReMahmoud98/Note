@@ -9,7 +9,7 @@ def generatedOcrAssets = layout.buildDirectory.dir('generated/ocr-assets')
 
 android {
     namespace 'com.note.journal'
-    compileSdk 35
+    compileSdk 36
 
     buildFeatures {
         compose true
