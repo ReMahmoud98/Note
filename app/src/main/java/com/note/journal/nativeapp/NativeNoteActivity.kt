@@ -818,25 +818,32 @@ private fun NativeNotesScreen(
     requestedNoteId: String?,
     onRequestedNoteHandled: () -> Unit,
     newNoteRequested: Boolean,
-    onNewNoteHandled: () -> Unit
+    onNewNoteHandled: () -> Unit,
+    pinConfigured: Boolean,
+    onVerifyPin: (String) -> NativePinCheck
 ) {
     val context = LocalContext.current
     val notes by viewModel.notes.collectAsStateWithLifecycle()
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     var query by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf("all") }
     var editing by remember { mutableStateOf<NoteEntity?>(null) }
     var deleting by remember { mutableStateOf<NoteEntity?>(null) }
-    var lockedNotice by remember { mutableStateOf(false) }
+    var lockedTarget by remember { mutableStateOf<NoteEntity?>(null) }
+    var unlockPin by remember { mutableStateOf("") }
+    var unlockError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(requestedNoteId) {
         if (!requestedNoteId.isNullOrBlank()) {
             val target = viewModel.findById(requestedNoteId)
-            if (target == null || target.deleted) {
-                lockedNotice = false
-            } else if (target.locked) {
-                lockedNotice = true
-            } else {
-                editing = target
+            when {
+                target == null || target.deleted -> Unit
+                target.locked -> {
+                    lockedTarget = target
+                    unlockPin = ""
+                    unlockError = null
+                }
+                else -> editing = target
             }
             onRequestedNoteHandled()
         }
@@ -848,12 +855,24 @@ private fun NativeNotesScreen(
         }
     }
 
-    val visible = remember(notes, query) {
-        notes.filter {
-            if (it.locked) query.isBlank()
-            else it.title.contains(query, true) || it.body.contains(query, true) || it.category.contains(query, true)
+    val visible = remember(notes, query, filter) {
+        notes.filter { note ->
+            val filterMatch = when (filter) {
+                "notes" -> note.kind == "notes" && !note.archived && !note.deleted
+                "journal" -> note.kind == "journal" && !note.archived && !note.deleted
+                "tasks" -> note.kind == "tasks" && !note.archived && !note.deleted
+                "pinned" -> note.pinned && !note.archived && !note.deleted
+                "favorite" -> note.favorite && !note.archived && !note.deleted
+                "archive" -> note.archived && !note.deleted
+                "trash" -> note.deleted
+                else -> !note.archived && !note.deleted
+            }
+            val queryMatch = if (note.locked) query.isBlank()
+                else note.title.contains(query, true) || note.body.contains(query, true) || note.category.contains(query, true)
+            filterMatch && queryMatch
         }
     }
+
     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -870,8 +889,26 @@ private fun NativeNotesScreen(
             leadingIcon = { Icon(Icons.Filled.Search, null) }, placeholder = { Text("ابحث في الملاحظات") },
             singleLine = true, shape = RoundedCornerShape(16.dp)
         )
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            listOf(
+                "all" to "الكل", "notes" to "ملاحظات", "journal" to "يومياتي",
+                "tasks" to "مهام", "pinned" to "مثبتة", "favorite" to "مفضلة",
+                "archive" to "الأرشيف", "trash" to "المحذوفات"
+            ).forEach { (key, label) ->
+                FilterChip(filter == key, { filter = key }, label = { Text(label) })
+            }
+        }
         if (visible.isEmpty()) {
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Text("لا توجد ملاحظات بعد.") }
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text(when (filter) {
+                    "archive" -> "الأرشيف فارغ."
+                    "trash" -> "سلة المحذوفات فارغة."
+                    else -> "لا توجد ملاحظات بعد."
+                })
+            }
         } else {
             LazyColumn(
                 Modifier.weight(1f),
@@ -881,7 +918,11 @@ private fun NativeNotesScreen(
                 items(visible, key = { it.id }) { note ->
                     Card(
                         Modifier.fillMaxWidth().clickable {
-                            if (note.locked) lockedNotice = true else editing = note
+                            if (note.locked) {
+                                lockedTarget = note
+                                unlockPin = ""
+                                unlockError = null
+                            } else editing = note
                         },
                         shape = RoundedCornerShape(18.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -893,15 +934,18 @@ private fun NativeNotesScreen(
                                     Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 16.sp
                                 )
                                 Text(
-                                    if (note.locked) "مقفلة" else when (note.kind) { "journal" -> "يوميات"; "tasks" -> "مهام"; else -> "ملاحظة" },
+                                    if (note.locked) "مقفلة" else when (note.kind) {
+                                        "journal" -> "يوميات"
+                                        "tasks" -> "مهام"
+                                        else -> "ملاحظة"
+                                    },
                                     color = Forest, fontSize = 11.sp
                                 )
                             }
                             if (!note.locked && note.kind == "tasks") {
                                 val tasks = parseNativeTasks(note.tasksJson)
-                                val completedTasks = tasks.count { it.done }
                                 Text(
-                                    completedTasks.toString() + " / " + tasks.size + " مهام مكتملة",
+                                    tasks.count { it.done }.toString() + " / " + tasks.size + " مهام مكتملة",
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = .72f),
                                     fontSize = 12.sp
                                 )
@@ -922,9 +966,36 @@ private fun NativeNotesScreen(
                                     fontSize = 10.sp,
                                     modifier = Modifier.weight(1f)
                                 )
-                                if (!note.locked) {
+                                if (!note.locked && note.deleted) {
+                                    TextButton(onClick = {
+                                        viewModel.save(note.copy(deleted = false, updatedAt = System.currentTimeMillis()))
+                                    }) { Text("استعادة") }
                                     IconButton(onClick = { deleting = note }) {
-                                        Icon(Icons.Filled.Delete, "حذف", tint = Danger)
+                                        Icon(Icons.Filled.DeleteForever, "حذف نهائي", tint = Danger)
+                                    }
+                                } else if (!note.locked) {
+                                    IconButton(onClick = { viewModel.save(note.copy(favorite = !note.favorite)) }) {
+                                        Icon(
+                                            if (note.favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                                            "المفضلة",
+                                            tint = if (note.favorite) Danger else MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                    IconButton(onClick = { viewModel.save(note.copy(pinned = !note.pinned)) }) {
+                                        Icon(
+                                            Icons.Filled.PushPin,
+                                            "تثبيت",
+                                            tint = if (note.pinned) Gold else MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                    TextButton(onClick = {
+                                        viewModel.save(note.copy(archived = !note.archived, updatedAt = System.currentTimeMillis()))
+                                    }) { Text(if (note.archived) "إلغاء الأرشفة" else "أرشفة") }
+                                    IconButton(onClick = {
+                                        NativeReminderScheduler.cancel(context, note.id)
+                                        viewModel.save(note.copy(deleted = true, updatedAt = System.currentTimeMillis()))
+                                    }) {
+                                        Icon(Icons.Filled.Delete, "نقل لسلة المحذوفات", tint = Danger)
                                     }
                                 }
                             }
@@ -934,9 +1005,11 @@ private fun NativeNotesScreen(
             }
         }
     }
+
     editing?.let { note ->
         NoteEditorDialog(
             initial = note,
+            pinConfigured = pinConfigured,
             onDismiss = { editing = null },
             onSave = { saved ->
                 viewModel.save(saved)
@@ -948,12 +1021,8 @@ private fun NativeNotesScreen(
                     )
                     if (Build.VERSION.SDK_INT >= 33 &&
                         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                    ) {
-                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    }
-                } else {
-                    NativeReminderScheduler.cancel(context, saved.id)
-                }
+                    ) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else NativeReminderScheduler.cancel(context, saved.id)
                 editing = null
             }
         )
@@ -961,26 +1030,60 @@ private fun NativeNotesScreen(
     deleting?.let { note ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("حذف الملاحظة؟") },
+            title = { Text("حذف الملاحظة نهائياً؟") },
+            text = { Text("لن تتمكن من استعادة هذه الملاحظة بعد الحذف النهائي.") },
             confirmButton = {
                 TextButton(onClick = {
                     NativeReminderScheduler.cancel(context, note.id)
                     viewModel.delete(note.id)
                     deleting = null
-                }) { Text("حذف", color = Danger) }
+                }) { Text("حذف نهائي", color = Danger) }
             },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text("إلغاء") } }
         )
     }
-    if (lockedNotice) {
+    lockedTarget?.let { target ->
         AlertDialog(
-            onDismissRequest = { lockedNotice = false },
+            onDismissRequest = { lockedTarget = null },
             title = { Text("ملاحظة محمية") },
-            text = { Text("هذه الملاحظة مقفلة. لن يظهر محتواها قبل تفعيل آلية فتح القفل الأصلية في التطبيق الجديد.") },
-            confirmButton = { TextButton(onClick = { lockedNotice = false }) { Text("حسناً") } }
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("أدخل رمز قفل التطبيق لفتح هذه الملاحظة.")
+                    if (!pinConfigured) {
+                        Text("لا يوجد رمز PIN مفعّل على هذا الجهاز.", color = Danger)
+                    } else {
+                        OutlinedTextField(
+                            value = unlockPin,
+                            onValueChange = { unlockPin = it.filter(Char::isDigit).take(12); unlockError = null },
+                            label = { Text("رمز PIN") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                            singleLine = true
+                        )
+                    }
+                    unlockError?.let { Text(it, color = Danger, fontSize = 12.sp) }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = pinConfigured && unlockPin.length in 4..12,
+                    onClick = {
+                        val result = onVerifyPin(unlockPin)
+                        if (result.accepted) {
+                            editing = target
+                            lockedTarget = null
+                            unlockPin = ""
+                        } else {
+                            unlockError = if (result.blockedUntil > System.currentTimeMillis()) "تم إيقاف المحاولات مؤقتاً." else "الرمز غير صحيح."
+                            unlockPin = ""
+                        }
+                    }
+                ) { Text("فتح الملاحظة") }
+            },
+            dismissButton = { TextButton(onClick = { lockedTarget = null }) { Text("إلغاء") } }
         )
     }
 }
+
 
 @Composable
 private fun NoteEditorDialog(initial: NoteEntity, pinConfigured: Boolean, onDismiss: () -> Unit, onSave: (NoteEntity) -> Unit) {
@@ -993,7 +1096,7 @@ private fun NoteEditorDialog(initial: NoteEntity, pinConfigured: Boolean, onDism
     var repeatRule by remember(initial.id) { mutableStateOf(initial.repeatRule) }
     var pinned by remember(initial.id) { mutableStateOf(initial.pinned) }
     var favorite by remember(initial.id) { mutableStateOf(initial.favorite) }
-    var locked by remember(initial.id) { mutableStateOf(initial.locked) }
+    var locked by remember(initial.id) { mutableStateOf(initial.locked && pinConfigured) }
     var taskInput by remember(initial.id) { mutableStateOf("") }
     val taskItems = remember(initial.id) {
         mutableStateListOf<NativeTaskDraft>().apply { addAll(parseNativeTasks(initial.tasksJson)) }
@@ -1089,14 +1192,13 @@ private fun NoteEditorDialog(initial: NoteEntity, pinConfigured: Boolean, onDism
                     FilterChip(favorite, { favorite = !favorite }, label = { Text("مفضلة") })
                     FilterChip(
                         locked,
-                        { if (!locked || pinConfigured) locked = !locked },
-                        enabled = pinConfigured || locked,
+                        { locked = !locked },
+                        enabled = pinConfigured,
                         label = { Text("قفل") }
                     )
                 }
-                if (locked && !pinConfigured) {
-                    Text("يجب تعيين رمز PIN من الإعدادات قبل قفل الملاحظة.", color = Danger, fontSize = 11.sp)
-                    locked = false
+                if (!pinConfigured) {
+                    Text("يمكنك تفعيل قفل الملاحظة بعد تعيين رمز PIN من الإعدادات.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .62f), fontSize = 11.sp)
                 }
                 HorizontalDivider()
                 Text("التذكير", fontWeight = FontWeight.Bold)
