@@ -281,7 +281,8 @@ private fun NativeNoteRoot(
     appLocked: Boolean,
     onVerifyPin: (String) -> NativePinCheck,
     onChangePin: (String, String) -> Boolean,
-    onRemovePin: (String) -> Boolean
+    onRemovePin: (String) -> Boolean,
+    onLegacyMigrationLaunching: () -> Unit
 ) {
     val subscriberVm: NativeSubscribersViewModel = viewModel()
     val notesVm: NativeNotesViewModel = viewModel()
