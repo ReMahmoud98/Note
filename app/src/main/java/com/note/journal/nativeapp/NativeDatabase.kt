@@ -49,6 +49,13 @@ data class NoteEntity(
     val favorite: Boolean = false,
     val archived: Boolean = false,
     val deleted: Boolean = false,
+    val tasksJson: String = "[]",
+    val imagesJson: String = "[]",
+    val audioJson: String = "[]",
+    val reminderAt: Long = 0L,
+    val repeatRule: String = "none",
+    val noteColor: String = "",
+    val locked: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )
@@ -79,6 +86,9 @@ interface NoteDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(note: NoteEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(notes: List<NoteEntity>)
+
     @Query("DELETE FROM notes WHERE id = :id")
     suspend fun deleteById(id: String)
 
@@ -86,14 +96,30 @@ interface NoteDao {
     fun observeCount(): Flow<Int>
 }
 
+@Entity(tableName = "notebooks")
+data class NotebookEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val pagesJson: String = "[]"
+)
+
+@Dao
+interface NotebookDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(notebooks: List<NotebookEntity>)
+}
+
 @Database(
-    entities = [SubscriberEntity::class, NoteEntity::class],
+    entities = [SubscriberEntity::class, NoteEntity::class, NotebookEntity::class],
     version = 1,
     exportSchema = true
 )
 abstract class NativeDatabase : RoomDatabase() {
     abstract fun subscriberDao(): SubscriberDao
     abstract fun noteDao(): NoteDao
+    abstract fun notebookDao(): NotebookDao
 
     companion object {
         @Volatile private var INSTANCE: NativeDatabase? = null
