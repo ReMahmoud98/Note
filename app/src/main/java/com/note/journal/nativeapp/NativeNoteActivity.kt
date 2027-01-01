@@ -377,7 +377,12 @@ private fun NativeNoteRoot(
         )
     }
     LaunchedEffect(appLocked, legacyImported) {
-        if (!appLocked && !legacyImported) launchLegacyImport()
+        if (!appLocked && !legacyImported &&
+            !LegacyDataImporter.isAutomaticAttempted(context)
+        ) {
+            LegacyDataImporter.markAutomaticAttempted(context)
+            launchLegacyImport()
+        }
     }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
