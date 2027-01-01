@@ -2007,6 +2007,7 @@ private fun NativeNotebookEditorDialog(
     onDismiss: () -> Unit,
     onSave: (NotebookEntity) -> Unit
 ) {
+    val context = LocalContext.current
     var title by remember(initial.id) { mutableStateOf(initial.title) }
     val pages = remember(initial.id) {
         mutableStateListOf<NativeNotebookPageDraft>().apply {
@@ -2081,6 +2082,29 @@ private fun NativeNotebookEditorDialog(
                     }
                 }
                 error?.let { Text(it, color = Danger, fontSize = 12.sp) }
+                OutlinedButton(
+                    onClick = {
+                        val content = buildString {
+                            append(title.ifBlank { "دفتر" }).append("\n\n")
+                            pages.forEachIndexed { index, page ->
+                                append("صفحة ").append(index + 1).append(": ")
+                                    .append(page.title).append("\n")
+                                append(page.body).append("\n\n")
+                            }
+                        }
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, title.ifBlank { "دفتر نوتة" })
+                            putExtra(Intent.EXTRA_TEXT, content)
+                        }
+                        runCatching { context.startActivity(Intent.createChooser(send, "مشاركة الدفتر")) }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Filled.Share, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text("مشاركة الدفتر")
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = {
