@@ -30,7 +30,7 @@ public class ReminderReceiver extends BroadcastReceiver {
         long scheduledAt = intent.getLongExtra("atMillis", System.currentTimeMillis());
         int repeatDay = intent.getIntExtra("repeatDay", ReminderSchedule.dayOfMonth(scheduledAt));
 
-        Intent open = new Intent(context, MainActivity.class);
+        Intent open = new Intent(context, com.note.journal.nativeapp.NativeNoteActivity.class);
         open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         if (id != null) open.putExtra("note_id", id);
         PendingIntent content = PendingIntent.getActivity(
