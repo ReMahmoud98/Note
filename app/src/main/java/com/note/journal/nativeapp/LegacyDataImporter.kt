@@ -28,6 +28,15 @@ object LegacyDataImporter {
     fun isCompleted(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(COMPLETED, false)
 
+    fun isAutomaticAttempted(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("automatic_attempted", false)
+
+    fun markAutomaticAttempted(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean("automatic_attempted", true)
+            .apply()
+    }
+
     suspend fun importEncryptedFile(context: Context, path: String): LegacyImportSummary {
         val file = File(path)
         try {
