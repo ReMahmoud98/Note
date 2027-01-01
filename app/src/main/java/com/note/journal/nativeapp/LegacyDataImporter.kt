@@ -115,7 +115,7 @@ object LegacyDataImporter {
                         tasksJson = item.optJSONArray("tasks")?.toString() ?: "[]",
                         imagesJson = item.optJSONArray("images")?.toString() ?: "[]",
                         audioJson = item.optJSONArray("audio")?.toString() ?: "[]",
-                        reminderAt = item.time("reminder"),
+                        reminderAt = item.time("reminder", 0L),
                         repeatRule = item.optString("repeat").takeIf { it in setOf("none", "daily", "weekly", "monthly") } ?: "none",
                         noteColor = item.optString("color").take(16),
                         locked = item.optBoolean("locked") && NativePinSecurity.isConfigured(context),
@@ -164,13 +164,15 @@ object LegacyDataImporter {
         return if (value.isFinite()) value else 0.0
     }
 
-    private fun JSONObject.time(key: String): Long =
-        opt(key).let { raw ->
-            val value = when (raw) {
-                is Number -> raw.toLong()
-                is String -> raw.toDoubleOrNull()?.toLong() ?: 0L
-                else -> 0L
-            }
-            value.takeIf { it > 0L } ?: System.currentTimeMillis()
+    private fun JSONObject.time(
+        key: String,
+        defaultValue: Long = System.currentTimeMillis()
+    ): Long = opt(key).let { raw ->
+        val value = when (raw) {
+            is Number -> raw.toLong()
+            is String -> raw.toDoubleOrNull()?.toLong() ?: 0L
+            else -> 0L
         }
+        value.takeIf { it > 0L } ?: defaultValue
+    }
 }
