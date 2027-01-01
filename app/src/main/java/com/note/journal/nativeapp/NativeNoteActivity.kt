@@ -1222,7 +1222,9 @@ private fun NativeNotesScreen(
                             } else editing = note
                         },
                         shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                        colors = CardDefaults.cardColors(
+                            containerColor = nativeNoteColor(note.noteColor, MaterialTheme.colorScheme.surface)
+                        )
                     ) {
                         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2465,6 +2467,11 @@ private fun NativeSettingsScreen(
         )
     }
 }
+
+private fun nativeNoteColor(value: String, fallback: Color): Color =
+    if (value.matches(Regex("#[0-9a-fA-F]{6}"))) {
+        runCatching { Color(android.graphics.Color.parseColor(value)) }.getOrDefault(fallback)
+    } else fallback
 
 private data class NativeTaskDraft(val text: String, val done: Boolean)
 
