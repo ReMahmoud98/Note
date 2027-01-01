@@ -939,7 +939,7 @@ private fun SubscriberEditorDialog(initial: SubscriberEntity, onDismiss: () -> U
     Dialog(onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxWidth(.94f), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
             Column(
-                Modifier.fillMaxWidth().height(680.dp).verticalScroll(rememberScrollState()).padding(18.dp),
+                Modifier.fillMaxWidth().fillMaxHeight(.92f).verticalScroll(rememberScrollState()).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(if (initial.fullName.isBlank()) "إضافة مشترك" else "تعديل بيانات المشترك", fontSize = 21.sp, fontWeight = FontWeight.Bold)
@@ -1481,7 +1481,7 @@ private fun NoteEditorDialog(initial: NoteEntity, pinConfigured: Boolean, onDism
     Dialog(onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxWidth(.94f), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
             Column(
-                Modifier.fillMaxWidth().height(680.dp).verticalScroll(rememberScrollState()).padding(18.dp),
+                Modifier.fillMaxWidth().fillMaxHeight(.92f).verticalScroll(rememberScrollState()).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(11.dp)
             ) {
                 Text(if (initial.title.isBlank()) "ملاحظة جديدة" else "تعديل الملاحظة", fontSize = 21.sp, fontWeight = FontWeight.Bold)
